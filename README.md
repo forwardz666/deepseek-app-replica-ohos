@@ -48,6 +48,10 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.27
+
+- **修复切换模型时整个界面卡死（真正的根因）**：ArkWeb 若未注册 `onConfirm` 回调，JS 的 `window.confirm` 会**永久阻塞渲染线程**——不报错、不放行、界面失去响应。切换模型时的「能力降级二次确认」正好用了它，所以点一下模型就卡住。现在两处都换成应用内确认框（`ConfirmDialog`），并在原生侧显式注册 `onAlert` / `onConfirm` / `onPrompt` 三个回调兜底，任何遗留的 `confirm()` 都会立即返回「取消」而不再挂起。
+
 ### v1.0.26
 
 - **修复切换模型后卡住**：在欢迎页（尚未建立会话）点选模型此前什么都不做，因为切换只写会话级记录而新会话还没有 id。现在这种情况会改全局默认，下一条消息直接用新模型。
@@ -89,7 +93,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.26-unsigned.hap
+  hdc install dsreplica-1.0.27-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 

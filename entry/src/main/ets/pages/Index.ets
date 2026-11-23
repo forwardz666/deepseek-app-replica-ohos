@@ -326,6 +326,28 @@ struct Index {
           return false
         }
       })
+      /*
+       * JS 的 alert / confirm / prompt 必须显式接管。
+       * 不注册时 ArkWeb 会把弹窗挂起、永不回应用户，JS 线程原地等待 ——
+       * 表现就是「点了没反应、整个界面卡死」，且不报错、无法恢复。
+       * 这里统一按「取消」快速返回，让 Web 侧的 Promise 立即落地；
+       * 需要用户确认的交互由 Web 层自己的应用内对话框承担。
+       */
+      .onAlert((event: OnAlertEvent): boolean => {
+        console.info(`js alert: ${event.message}`)
+        event.result.handleCancel()
+        return true
+      })
+      .onConfirm((event: OnConfirmEvent): boolean => {
+        console.warn(`js confirm rejected (unsupported): ${event.message}`)
+        event.result.handleCancel()
+        return true
+      })
+      .onPrompt((event: OnPromptEvent): boolean => {
+        console.warn(`js prompt rejected (unsupported): ${event.message}`)
+        event.result.handleCancel()
+        return true
+      })
       .onPageBegin((event: OnPageBeginEvent) => {
         const u: string = event.url
         this.diag3 = `begin ${u.length > 60 ? u.substring(0, 60) : u}`
