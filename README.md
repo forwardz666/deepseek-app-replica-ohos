@@ -48,6 +48,10 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.37
+
+- **模型切换改为「点胶囊循环切换」**：经过九轮验证，本 WebView 中一切「点击后出现的界面」（浮层列表、原生下拉的 change 事件）都收不到，而胶囊自身的 click 从第一版起始终有效。于是彻底放弃选择列表：点一下胶囊切到下一个模型（所有服务商的模型排成一个环），toast 显示新模型名；能力降级时在 toast 里附加说明。想指定某个模型仍可去「设置 → 接口管理」里「设为默认」。
+
 ### v1.0.36
 
 - **select 的选择结果改用原生 `change` 监听接收**：原生下拉能展开、能选中（内核行为），但 React 的 `onChange` 收不到——与此前浮层列表项同样的合成事件问题。现在在 `useEffect` 里用 `addEventListener('change', ...)` 接收内核派发的 DOM 事件，彻底不经过 React 事件系统。
@@ -131,7 +135,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.36-unsigned.hap
+  hdc install dsreplica-1.0.37-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 

@@ -2037,7 +2037,7 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   }
 }
 
-/* 模型胶囊：一个原生 <select> 伪装成的胶囊，点击展开内核渲染的选项列表 */
+/* 模型胶囊：点一下循环切换到下一个模型 */
 
 .wrap-a363d4 {
   display: flex;
@@ -2046,20 +2046,12 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   padding: 0 0 6px;
 }
 
-.pillWrap-cebae5 {
-  position: relative;
+.pill-c306a3 {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   max-width: 100%;
-}
-
-.select-d6546d {
-  -moz-appearance: none;
-       appearance: none;
-  -webkit-appearance: none;
-  overflow: hidden;
-  max-width: 100%;
-  padding: 3px 24px 3px 10px;
+  padding: 3px 9px;
   border: 0;
   border-radius: 999px;
   background: var(--dsw-alias-bg-skeleton);
@@ -2067,22 +2059,36 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   font: inherit;
   font-size: 12px;
   line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
-.select-d6546d:focus {
-  outline: none;
+.dot-cacc1f {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c9ccd1;
 }
 
-.chevron-b9ba6c {
-  position: absolute;
-  right: 8px;
-  display: inline-flex;
-  color: var(--dsw-alias-label-secondary);
-  pointer-events: none;
+.dot-cacc1f[data-status='ok'] {
+  background: var(--dsw-static-green-400);
+}
+
+.dot-cacc1f[data-status='unconfigured'] {
+  background: var(--dsw-static-amber-400);
+}
+
+.dot-cacc1f[data-status='failed'] {
+  background: var(--dsw-static-red-400);
+}
+
+.name-db5e84 {
+  overflow: hidden;
+  max-width: 200px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .overlay-d0fef9 {
