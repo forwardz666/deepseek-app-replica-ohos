@@ -47,11 +47,16 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.39
+
+- **移除「高级设置」**：该页只用于配置模型名 / 端点 / 协议格式，属于小众场景（默认全部走官方端点即可），入口分别位于账户页与 API Key 界面，两处一并移除，组件与相关文案（14 个键 × 2 语言）同步删除。
+- **修复「设置」按钮退出后仍保持高亮**：侧栏底部按钮用 `@media (hover: hover) { &:hover }` 做悬停底色，而该媒体查询在本 WebView 中恒为真，触摸后 hover 状态在松手、甚至关闭设置页之后仍然粘着，看起来像一直处于选中态。现在移除悬停底色，改用 `:active` 提供按下瞬间的反馈，并清除 `-webkit-tap-highlight-color`。
+
 ### v1.0.38
 
 - **按需求移除多接口/模型切换功能，回归单一 DeepSeek**：v1.0.25～v1.0.37 引入的 Provider/Model 体系（接口管理页、模型胶囊、多服务商切换）整体移除，Web 源码从 v1.0.24 备份恢复。多接口源码完整保留在 `_backup-v1.0.37-20261123-201619/`，需要时按其中 MANIFEST.json 的步骤还原。
 - 保留期间验证过的独立改进：新装用户 TTS/语音识别默认本地离线（免费、不出网）；选 API 音色/官方识别但未配 Key 时给出明确提示；余额查询不再被自定义端点阻挡。
-- 高级设置入口恢复（v1.0.24 形态），是自定义端点的唯一配置入口。
+- （v1.0.39 起高级设置已按需求移除）
 - 期间修过的底层问题随本版一并生效：ArkWeb 未注册 `onAlert/onConfirm/onPrompt` 导致的 JS 阻塞已在原生侧兜底（v1.0.27）；抽屉手势不再吞掉普通点击（v1.0.28）。
 
 ### 已知问题备忘
@@ -145,7 +150,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.38-unsigned.hap
+  hdc install dsreplica-1.0.39-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 
