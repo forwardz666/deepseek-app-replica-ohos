@@ -48,6 +48,13 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.26
+
+- **修复切换模型后卡住**：在欢迎页（尚未建立会话）点选模型此前什么都不做，因为切换只写会话级记录而新会话还没有 id。现在这种情况会改全局默认，下一条消息直接用新模型。
+- **修复胶囊不刷新**：会话选择改由 store 承载，切换后立即重渲染，不再需要手动触发。
+- **接口管理替代高级设置**：原先的高级设置（模型名 / 协议 / 端点 / Key）已完全被接口管理覆盖，入口移除；旧入口统一跳到接口管理。接口管理中新增协议格式勾选与各格式路径编辑，删除高级设置不会丢能力。
+- **服务商模板扩充并可搜索**：内置 24 个服务商（国内 13 家、海外 10 家、自定义），改为可输入搜索的下拉对话框，支持中文名与别名（如输「豆包」命中火山方舟、输「claude」命中 Anthropic）。
+
 ### v1.0.25
 
 - **多接口（Provider / Model）**：设置 → 账户 → 接口管理，可添加任意服务商（内置 LongCat、Moonshot、SiliconFlow、OpenRouter、智谱模板，也可自定义），一个服务商下挂多个模型。保存前会先验证端点与 Key，通过后自动拉取模型列表并探测能力（探测结果可手动改）。
@@ -82,7 +89,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.25-unsigned.hap
+  hdc install dsreplica-1.0.26-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 
