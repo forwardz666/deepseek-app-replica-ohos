@@ -47,6 +47,11 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.42
+
+- **替换应用图标为 DeepSeek 官方鲸鱼标志**：取自 deepseek-ai 官方仓库 `DeepSeek-V2/figures/logo.svg`（MIT 协议），从原图的横版组合标志中提取纯鲸鱼路径，矢量重绘为 1024×1024 正方形图标——品牌蓝 `#4D6BFE` 满幅背景、白色鲸鱼居中占 66%，四周留足安全边距以适配系统圆角与圆形裁切。`start_icon` 另出圆形版，避免启动页二次裁切露出直角。
+- 说明：本工程使用的 OpenHarmony 26.0.0 SDK 的打包工具不支持 `layered_image.json`（分层图标，`app_packing_tool` 会报 `failed to init parameter map`），因此采用单张自适应图标方案——这也是鸿蒙对单图标的标准做法，圆角由系统统一施加。
+
 ### v1.0.41
 
 - **彻底作废历史「高级设置」配置（含模型名）**：v1.0.40 只清了 `endpoint` 却保留了 `model`，于是请求仍带着第三方模型名 `LongCat-2.5`，被 DeepSeek 官方拒绝（`The supported API model names are…`）。现在 `readChatConfig` 每次读取都校验：只要 endpoint 非空、或 model 不是 `deepseek` 前缀，就整体回落到官方默认，并把干净值同时写回 localStorage 与原生 preferences。
@@ -159,7 +164,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.41-unsigned.hap
+  hdc install dsreplica-1.0.42-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 
