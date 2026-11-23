@@ -48,6 +48,11 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.35
+
+- **模型选择改用原生 `<select>`**：连续六种自制浮层方案（内嵌、portal、Modal、阈值、委托、原生捕获监听）都无法让列表项收到点击——同一弹层里胶囊和遮罩的事件都正常，唯独列表项失灵，判断是 WebView 对浮层内元素的命中测试问题。改为一个伪装成胶囊的原生 `<select>`：点击展开由内核渲染的系统选项列表，选择后 `onChange` 由内核派发，完全不经过自制浮层。
+- 能力降级提示改为切换后 toast 说明，不再弹确认框。
+
 ### v1.0.34
 
 - **模型条目改用原生捕获阶段监听**：React 合成事件在这个弹层内对列表项完全失效（同一弹层的胶囊、遮罩都正常，唯独条目无响应）。改为在 `document` 上用 `addEventListener(..., true)` 于捕获阶段接管，按 `data-provider-id` / `data-model-id` 识别目标，彻底不经过 React 事件系统。
@@ -122,7 +127,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.34-unsigned.hap
+  hdc install dsreplica-1.0.35-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 
