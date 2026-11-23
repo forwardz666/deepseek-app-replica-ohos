@@ -2148,7 +2148,7 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   color: #fff;
   font-weight: 500;
 }
-/* 模型胶囊 + 底部弹出面板 */
+/* 模型胶囊 + 面板内容（弹层外壳由 base/Modal 提供） */
 
 .wrap-a363d4 {
   display: flex;
@@ -2182,45 +2182,11 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   white-space: nowrap;
 }
 
-/*
- * 面板挂在 body 上（portal），所以用 fixed 定位并自带层级。
- * 不使用 :hover —— 移动端触摸后 hover 不会消失，会多项同时高亮。
- */
-.overlay-bc45b6 {
-  position: fixed;
-  z-index: 900;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.4);
-}
-
-.sheet-c95465 {
+.list-aa8133 {
   display: flex;
   flex-direction: column;
+  max-height: 60vh;
   overflow-y: auto;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 560px;
-  max-height: 72vh;
-  padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px));
-  border-radius: 18px 18px 0 0;
-  background: #fff;
-  box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.18);
-}
-
-[data-ds-dark-theme] .sheet-c95465 {
-  background: #242424;
-}
-
-.handle-c0e025 {
-  flex-shrink: 0;
-  width: 36px;
-  height: 4px;
-  margin: 2px auto 8px;
-  border-radius: 2px;
-  background: var(--dsw-alias-border-l2);
 }
 
 .group-bd3e57 + .group-bd3e57 {
@@ -2233,7 +2199,7 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px 4px;
+  padding: 8px 2px 4px;
   color: var(--dsw-alias-label-tertiary);
   font-size: 12px;
   line-height: 16px;
@@ -2274,7 +2240,7 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 11px 10px;
+  padding: 11px 8px;
   border: 0;
   border-radius: 10px;
   background: transparent;

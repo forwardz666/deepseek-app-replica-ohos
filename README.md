@@ -48,6 +48,10 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.30
+
+- **模型选择改用全应用统一的 `Modal` 组件**：之前自己画浮层，无论挂在输入框内还是 portal 到 body，都绕不开侧滑手势的干扰。现在直接复用 `base/Modal`——它是应用里唯一长期验证过的弹层（portal 到 body、`z-index: 1000`、遮罩用于关闭、自带返回键拦截），行为与设置页弹窗完全一致。
+
 ### v1.0.29
 
 - **模型选择改为底部弹层，彻底脱离侧滑手势范围**：上一版只在手势层加了位移阈值，但手势一旦判定为拖拽就会 `setPointerCapture` 独占指针，内部按钮仍然收不到点击，反而更难点。现在面板通过 `createPortal` 挂到 `body`，不经过手势层；同时手势层不再抢指针捕获，并且只有抽屉进度变化超过 2% 才拦截事件，普通点击一律放行。
@@ -102,7 +106,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.29-unsigned.hap
+  hdc install dsreplica-1.0.30-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 
