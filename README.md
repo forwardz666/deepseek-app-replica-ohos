@@ -48,6 +48,10 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.34
+
+- **模型条目改用原生捕获阶段监听**：React 合成事件在这个弹层内对列表项完全失效（同一弹层的胶囊、遮罩都正常，唯独条目无响应）。改为在 `document` 上用 `addEventListener(..., true)` 于捕获阶段接管，按 `data-provider-id` / `data-model-id` 识别目标，彻底不经过 React 事件系统。
+
 ### v1.0.33
 
 - **模型列表改为事件委托**：弹层已能正常打开，但逐条按钮的 `click` 仍收不到。现在不再依赖每个条目自己的事件，而是把 `pointerup` 委托到遮罩层，用 `data-provider-id` / `data-model-id` 识别点击目标。只要事件能从 DOM 冒泡上来就能处理，规避了单个元素事件不派发的内核差异。
@@ -118,7 +122,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.33-unsigned.hap
+  hdc install dsreplica-1.0.34-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 
