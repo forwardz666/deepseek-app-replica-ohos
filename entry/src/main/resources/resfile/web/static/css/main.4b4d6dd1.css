@@ -2148,10 +2148,9 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   color: #fff;
   font-weight: 500;
 }
-/* 模型胶囊：输入框上方一行，轻量不抢视线 */
+/* 模型胶囊 + 底部弹出面板 */
 
 .wrap-a363d4 {
-  position: relative;
   display: flex;
   align-items: center;
   width: 100%;
@@ -2183,36 +2182,51 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   white-space: nowrap;
 }
 
-.backdrop-b9ee0e {
+/*
+ * 面板挂在 body 上（portal），所以用 fixed 定位并自带层级。
+ * 不使用 :hover —— 移动端触摸后 hover 不会消失，会多项同时高亮。
+ */
+.overlay-bc45b6 {
   position: fixed;
-  z-index: 40;
+  z-index: 900;
   inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.4);
 }
 
 .sheet-c95465 {
-  position: absolute;
-  z-index: 41;
-  bottom: calc(100% + 6px);
-  left: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
-  max-height: 60vh;
-  min-width: 260px;
-  max-width: min(360px, 90vw);
-  padding: 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
-  background: var(--dsw-alias-bg-elevated, var(--dsw-specific-input-major));
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.12),
-    0 2px 6px rgba(0, 0, 0, 0.06);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  max-height: 72vh;
+  padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-radius: 18px 18px 0 0;
+  background: #fff;
+  box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.18);
 }
 
-.group-bd3e57 {
-  & + & {
-    margin-top: 4px;
-    padding-top: 4px;
-    border-top: 1px solid var(--dsw-alias-border-l2);
-  }
+[data-ds-dark-theme] .sheet-c95465 {
+  background: #242424;
+}
+
+.handle-c0e025 {
+  flex-shrink: 0;
+  width: 36px;
+  height: 4px;
+  margin: 2px auto 8px;
+  border-radius: 2px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.group-bd3e57 + .group-bd3e57 {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
 }
 
 .groupLabel-e8681b {
@@ -2231,19 +2245,19 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--dsw-static-neutral-bluish-300, #c9ccd1);
+  background: #c9ccd1;
+}
 
-  &[data-status='ok'] {
-    background: var(--dsw-static-green-400);
-  }
+.dot-cacc1f[data-status='ok'] {
+  background: var(--dsw-static-green-400);
+}
 
-  &[data-status='unconfigured'] {
-    background: var(--dsw-static-amber-400);
-  }
+.dot-cacc1f[data-status='unconfigured'] {
+  background: var(--dsw-static-amber-400);
+}
 
-  &[data-status='failed'] {
-    background: var(--dsw-static-red-400);
-  }
+.dot-cacc1f[data-status='failed'] {
+  background: var(--dsw-static-red-400);
 }
 
 .badge-a198a1 {
@@ -2260,9 +2274,9 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 11px 10px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 10px;
   background: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
@@ -2270,14 +2284,13 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   line-height: 20px;
   text-align: start;
   cursor: pointer;
-  /* 移动端必须清掉：否则点击后 hover 态粘住，多个条目会一起保持高亮 */
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+}
 
-  /* 只在选中态上色，不再用 :hover —— ArkWeb 触摸后 hover 不会自动消失 */
-  &[data-active] {
-    background: var(--dsw-alias-button-ghost-active-fill);
-  }
+/* 选中态只认 data-active，避免移动端 hover 粘滞造成「多项同时变蓝」 */
+.item-e80974[data-active] {
+  background: var(--dsw-alias-button-ghost-active-fill);
 }
 
 .itemName-e0efe6 {
@@ -2292,15 +2305,15 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   display: flex;
   flex-shrink: 0;
   gap: 4px;
+}
 
-  span {
-    padding: 0 4px;
-    border-radius: 3px;
-    background: var(--dsw-alias-bg-skeleton);
-    color: var(--dsw-alias-label-tertiary);
-    font-size: 10px;
-    line-height: 15px;
-  }
+.caps-d87d27 span {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--dsw-alias-bg-skeleton);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10px;
+  line-height: 15px;
 }
 
 .check-f618fd {
