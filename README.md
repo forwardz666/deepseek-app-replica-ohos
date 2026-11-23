@@ -47,6 +47,12 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.45
+
+- **启动画面与桌面图标分开处理**：之前把两者当成同一张图，反复在「白底突兀」与「桌面无底色」之间摇摆。现在按各自场景区分：
+  - `start_icon.png` —— **透明底**，素材只有蓝鲸；底色由系统窗口背景提供（浅色 `#FFFFFF` / 深色 `#151517`），深色模式不再出现白色圆块。
+  - `icon.png` —— **白底圆角**（22% 圆角半径），作为桌面/应用列表图标；白底保证在任意壁纸上都能看清，圆角与系统图标风格一致。
+
 ### v1.0.44
 
 - **修复深色模式下启动页出现白色圆底**：图标之前自带白色圆形背景，而深色模式的启动窗口背景是 `#151517`，中间那块白圆非常突兀。现在图标改为**透明背景**，只保留蓝色鲸鱼，底色完全交给系统窗口背景（浅色 `#FFFFFF` / 深色 `#151517`），两种模式都自然融合。桌面图标同样使用透明版本。
@@ -173,7 +179,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.44-unsigned.hap
+  hdc install dsreplica-1.0.45-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 
