@@ -48,6 +48,11 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.28
+
+- **修复模型面板点选无效（第三次定位，终于找到根因）**：侧滑抽屉手势在**捕获阶段**处理 `pointerup`，只要横向位移超过 `touchSlop=8px` 就调用 `preventDefault()`。手指按在按钮上抬起时的自然抖动很容易超过这个值，于是普通点击被当成拖拽——按压高亮出现了、`click` 却被引擎取消，面板不关、模型不换，看起来就是「卡死」。现在改用整段手势的跨度判断，只有真正拖动（超过两倍阈值）才当手势，否则放行点击；模型胶囊与面板也标记 `data-drawer-gesture-ignore`，彻底退出该手势的判定范围。
+- 面板选项去掉 `:hover` 样式、改用 `data-active`，并清除 `-webkit-tap-highlight-color`：此前移动端触摸后 hover 态粘住，会出现「两个条目同时变蓝」的假选中。
+
 ### v1.0.27
 
 - **修复切换模型时整个界面卡死（真正的根因）**：ArkWeb 若未注册 `onConfirm` 回调，JS 的 `window.confirm` 会**永久阻塞渲染线程**——不报错、不放行、界面失去响应。切换模型时的「能力降级二次确认」正好用了它，所以点一下模型就卡住。现在两处都换成应用内确认框（`ConfirmDialog`），并在原生侧显式注册 `onAlert` / `onConfirm` / `onPrompt` 三个回调兜底，任何遗留的 `confirm()` 都会立即返回「取消」而不再挂起。
@@ -93,7 +98,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.27-unsigned.hap
+  hdc install dsreplica-1.0.28-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 
