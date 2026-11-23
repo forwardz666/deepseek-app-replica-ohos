@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "io.github.forwardz666.dsreplica",
     "vendor": "forwardz666",
-    "versionCode": 1000039,
-    "versionName": "1.0.39",
+    "versionCode": 1000040,
+    "versionName": "1.0.40",
     "label": "$string:app_name",
     "icon": "$media:icon"
   }

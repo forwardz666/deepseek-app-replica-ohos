@@ -47,6 +47,11 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.40
+
+- **修复「深度思考 / 智能搜索」开关消失**：这两个开关原本包在 `customEndpoint ? null :` 里——配了自定义端点就整组隐藏。而高级设置已在 v1.0.39 移除，用户无法查看或清除历史遗留的端点值，开关于是永久消失且无从恢复。现在开关**始终显示**，且开/关完全由用户控制，不再被端点配置静默覆盖（`createReply` 里同样的压制一并去掉）。
+- **一次性清理遗留端点**：启动时若读到非空 endpoint，回落到官方默认并写入 `replica:chat-config-reset-v1` 标记，只执行一次。避免"看不见的配置"继续产生副作用。
+
 ### v1.0.39
 
 - **移除「高级设置」**：该页只用于配置模型名 / 端点 / 协议格式，属于小众场景（默认全部走官方端点即可），入口分别位于账户页与 API Key 界面，两处一并移除，组件与相关文案（14 个键 × 2 语言）同步删除。
@@ -150,7 +155,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.39-unsigned.hap
+  hdc install dsreplica-1.0.40-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 
