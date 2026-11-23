@@ -2286,6 +2286,60 @@ body[data-ds-dark-theme] .sheet-d9e5e0 {
   flex-shrink: 0;
   color: var(--dsw-alias-brand-text);
 }
+/* 弹层：portal 到 body，自带层级；遮罩关闭由 JS 的 guard 保护 */
+.overlay-bc45b6 {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: rgba(0, 0, 0, 0.36);
+}
+
+.dialog-b86c4f {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  max-height: 72vh;
+  padding: 18px 18px 14px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+[data-ds-dark-theme] .dialog-b86c4f {
+  background: #242424;
+}
+
+.dialogHead-dacb04 {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dialogClose-c3ea18 {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-skeleton);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
 .overlay-d0fef9 {
   position: fixed;
   z-index: 23;

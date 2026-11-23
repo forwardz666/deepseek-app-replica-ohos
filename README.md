@@ -48,6 +48,10 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 ## 更新记录
 
+### v1.0.32
+
+- **修复模型弹层「闪一下就消失」**：上一版用 `pointerup` 打开弹层，浏览器随后仍会合成一次 `click`，这一枪落在刚出现的遮罩上，把弹层立刻关掉（幽灵点击）。现在打开时记录时间戳，遮罩关闭在 400ms 内不生效；弹层改为自建 portal 结构，以便插入这层保护。
+
 ### v1.0.31
 
 - **模型选择条目改为 `pointerup` + `click` 双绑并去重**：弹层能正常打开，但点条目无反应，说明 `click` 的合成在这个 WebView 里不可靠。现在按下抬起即触发（`pointerup`），`click` 作为兜底，300ms 内重复触发自动忽略。选择成功会立即弹出一条显示模型名的短提示，便于确认点击是否真正到达。
@@ -110,7 +114,7 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 - **开发者模式 + hdc 安装（推荐）**：在设备的「设置 → 关于」中连点版本号开启开发者模式，随后：
   ```bash
-  hdc install dsreplica-1.0.31-unsigned.hap
+  hdc install dsreplica-1.0.32-unsigned.hap
   ```
 - **DevEco Studio 签名后安装**：使用 DevEco Studio 的「Build → Build App(s)/Hap(s)」或在工程中配置你自己的 `signingConfigs` 签名后安装。仓库内的 `build-profile.json5` 出于安全考虑未附带任何签名材料。
 
