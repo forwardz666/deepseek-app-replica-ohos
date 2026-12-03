@@ -1,0 +1,142 @@
+.overlay {
+  position: fixed;
+  z-index: 23;
+  inset: auto 0 var(--android-button-nav-inset, 0px);
+  height: 46vh;
+  height: 46dvh;
+  max-height: 340px;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
+  color: #fff;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 160ms ease-out,
+    visibility 0s 160ms;
+}
+
+.overlay[data-recording='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 195ms ease-out,
+    visibility 0s;
+}
+
+.overlay[data-canceling='true'] {
+  color: #ff5757;
+}
+
+.color {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--voice-base);
+  transition: opacity 175ms ease-out;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--voice-diffusion);
+    animation: diffusion 3200ms ease-in-out alternate infinite;
+  }
+}
+
+.color[data-color='blue'] {
+  --voice-base: linear-gradient(
+    180deg,
+    transparent 10%,
+    rgb(103 162 255 / 2%) 21%,
+    rgb(103 162 255 / 9%) 32%,
+    rgb(103 162 255 / 26%) 42%,
+    rgb(103 162 255 / 48%) 53%,
+    rgb(103 162 255 / 73%) 65%,
+    rgb(103 162 255 / 89%) 80%,
+    rgb(103 162 255 / 94%) 100%
+  );
+  --voice-diffusion: radial-gradient(
+    ellipse 52% 54% at 50% 65%,
+    rgb(102 163 254 / 92%) 5%,
+    rgb(102 163 254 / 79%) 24%,
+    rgb(102 163 254 / 59%) 44%,
+    rgb(102 163 254 / 23%) 73%,
+    transparent 99%
+  );
+}
+
+.color[data-color='red'] {
+  --voice-base: linear-gradient(
+    180deg,
+    transparent 12%,
+    rgb(255 171 171 / 2%) 21%,
+    rgb(255 171 171 / 8%) 32%,
+    rgb(255 171 171 / 19%) 42%,
+    rgb(255 171 171 / 34%) 53%,
+    rgb(255 171 171 / 51%) 65%,
+    rgb(255 171 171 / 70%) 80%,
+    rgb(255 171 171 / 94%) 100%
+  );
+  --voice-diffusion: radial-gradient(
+    ellipse 53% 50% at 50% 66%,
+    rgb(255 163 164 / 38%) 18%,
+    rgb(255 163 164 / 27%) 47%,
+    rgb(255 163 164 / 10%) 72%,
+    transparent
+  );
+  opacity: 0;
+}
+
+[data-canceling='true'] .color[data-color='red'] {
+  opacity: 1;
+}
+
+[data-canceling='true'] .color[data-color='blue'] {
+  opacity: 0;
+}
+
+[data-recording='false'] .color::before {
+  animation-play-state: paused;
+}
+
+.hint {
+  position: absolute;
+  right: 0;
+  bottom: 168px;
+  left: 0;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  transition: color 170ms;
+}
+
+.wave {
+  position: absolute;
+  bottom: 103px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 6px;
+  mask-image: linear-gradient(90deg, transparent, #000 21%, #000 79%, transparent);
+  transform: translateX(-50%);
+
+  span {
+    flex: 0 0 1.5px;
+    width: 1.5px;
+    height: 3px;
+    border-radius: 1px;
+    background: currentColor;
+    transform-origin: center;
+  }
+}
+
+@keyframes diffusion {
+  from {
+    transform: translate(-3%, 3%) scale(1.03);
+  }
+  to {
+    transform: translate(3%, -3%) scale(1.09);
+  }
+}

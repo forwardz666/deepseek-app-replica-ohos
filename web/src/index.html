@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>DeepSeek Replica</title>
+    <script>
+      // 首帧底色：在 React 与样式表加载前，先把 html/body 背景设成当前主题色。
+      // 否则深色模式下启动图（黑）与页面（Web 默认白）之间会闪一下纯白。
+      ;(function () {
+        try {
+          var pref = localStorage.getItem('chat-demo:theme-preference')
+          var dark =
+            pref === 'dark' ||
+            ((pref === 'system' || !pref) &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches)
+          var color = dark ? '#151517' : '#ffffff'
+          var style = document.createElement('style')
+          style.textContent =
+            'html,body{margin:0;background:' + color + ';color-scheme:' +
+            (dark ? 'dark' : 'light') + '}'
+          document.head.appendChild(style)
+        } catch (e) {}
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

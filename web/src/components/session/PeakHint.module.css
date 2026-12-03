@@ -1,0 +1,35 @@
+/* 峰谷时段提示：与「内容由 AI 生成」同区的辅助信息，字号一致但更克制 */
+
+.hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  padding: 2px 0 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  user-select: none;
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dsw-static-green-400);
+}
+
+/* 高峰时段：换成琥珀色小圆点并把文字提亮一级，避免整行变成告警条 */
+.hint[data-peak] .dot {
+  background: var(--dsw-static-amber-400);
+}
+
+.hint[data-peak] .text {
+  color: var(--dsw-static-amber-600);
+}
+
+.text {
+  text-align: center;
+}

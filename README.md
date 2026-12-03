@@ -14,8 +14,6 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 </div>
 
----
-
 ## 项目简介
 
 本仓库是 [DeepSeek App Replica（Android）](https://github.com/LiJiaHua1024/deepseek-app-replica) 的 **HarmonyOS / OpenHarmony 适配版本**，尽可能保留原版的交互与视觉体验。
@@ -190,6 +188,19 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 3. 返回主页面即可开始对话；首次启动会申请「下载目录」权限（用于导出历史对话到 `Download/DeepSeek Replica/`）。使用语音输入时系统会询问麦克风权限。
 4. 如需迁移数据：在 Android 版中使用「导出所有历史对话」生成备份 ZIP，在本应用中导入即可。
 
+## Web 层来源与许可
+
+`web/` 目录中的客户端来自 **[@LiJiaHua1024/deepseek-app-replica](https://github.com/LiJiaHua1024/deepseek-app-replica)**（GPL-3.0），本仓库在其基础上做了 HarmonyOS 适配，主要改动：
+
+- `src/app/android.ts` —— 对齐鸿蒙原生桥契约（`window.DeepSeekAndroid`，30 个方法）
+- 语音输入 / 朗读接入 `@hms.ai.textToSpeech`、`@hms.ai.speechRecognizer`
+- 移除多接口与自定义端点功能，回归单一 DeepSeek 官方接口
+- 移动端交互修复（hover 粘滞、动态界面事件传递等）
+
+本项目同样以 **GPL-3.0** 发布，与上游一致。上游原版面向 Android，其 `android/` 目录保留在 `web/android/` 中仅作参考。
+
+---
+
 ## 技术架构
 
 项目采用 ArkUI 原生容器承载 Web 交互内核的架构：
@@ -211,12 +222,19 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 git clone https://github.com/forwardz666/deepseek-app-replica-ohos.git
 cd deepseek-app-replica-ohos
 
-# 2. 还原二进制资源（应用图标与 KaTeX 字体以 base64 清单形式存储，保持仓库纯文本）
-python3 scripts/restore_binaries.py
+# 2. 构建 Web 层（仅在改动前端时需要；产物替换到 resfile/web/）
+cd web
+pnpm install --frozen-lockfile
+pnpm build                      # 输出到 web/dist
+cd ..
+rm -rf entry/src/main/resources/resfile/web
+cp -r web/dist entry/src/main/resources/resfile/web
 
 # 3. 构建 HAP（DevEco Studio 打开工程构建，或命令行）
 hvigorw assembleHap --mode module -p product=default --no-daemon
 ```
+
+第 2 步可跳过：仓库已包含 Web 层构建产物，只改原生壳时直接执行第 3 步。
 
 构建输出：`entry/build/default/outputs/default/entry-default-unsigned.hap`（未配置签名时）。发布包按 `dsreplica-<versionName>-unsigned.hap` 命名，版本号取自 `AppScope/app.json5`。
 
@@ -229,7 +247,9 @@ hvigorw assembleHap --mode module -p product=default --no-daemon
 >
 > 工程级 `build-profile.json5` 不要写 `runtimeOS` 字段：命令行 hvigor 的 schema 只接受 `HarmonyOS`，写了会让 OpenHarmony 构建在配置校验阶段直接失败。
 
-> Web 层源码在上游仓库 [LiJiaHua1024/deepseek-app-replica](https://github.com/LiJiaHua1024/deepseek-app-replica)（`src/` 目录）。如需修改前端界面，请在上游工程中构建 Web 层后，将产物替换到 `entry/src/main/resources/resfile/web/`。
+> Web 层源码已随本仓库提供（`web/` 目录），无需再去上游拉取。上游原版面向 Android，其 `android/` 子目录在 `web/android/` 中仅作参考，不参与鸿蒙构建。
+>
+> **若用 webpack 代替 rspack 构建**（rspack 的 native binding 在部分 ARM 环境没有预编译包）：必须让 `.ts` 走 `esbuild-loader` 的 `loader: 'ts'`、`.tsx` 走 `loader: 'tsx'`。两个都用 `tsx` 会把 `.ts` 里的 `<T>(x) => ...` 泛型箭头函数误判成 JSX 元素而报错。
 
 ## 项目结构
 
@@ -247,6 +267,10 @@ hvigorw assembleHap --mode module -p product=default --no-daemon
 │       │   ├── dark/                # 深色模式资源覆盖
 │       │   └── resfile/web/         # React Web 层构建产物（随仓库提交）
 │       └── module.json5             # 模块配置与权限声明
+├── web/                             # Web 层源码（TypeScript + React，源自上游 Android 版）
+│   ├── src/                         # 界面、状态、请求、语音等全部前端代码
+│   ├── android/                      # 上游 Android 工程，仅作参考，不参与鸿蒙构建
+│   └── rspack.config.ts             # 默认构建配置
 ├── scripts/
 │   ├── restore_binaries.py          # 从 base64 清单还原二进制资源
 │   └── binary-assets.*.b64          # 图标与字体的 base64 清单
