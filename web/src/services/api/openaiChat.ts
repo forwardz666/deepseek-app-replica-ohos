@@ -35,7 +35,8 @@ const userPart = (format: OpenAIFormat, block: UserBlockParam, deepSeek: boolean
 export const openAIRequest = (
   format: OpenAIFormat,
   body: CreateMessageRequest,
-  deepSeek: boolean
+  deepSeek: boolean,
+  supportsThinking = false
 ) => {
   type InputMessage = {
     role: MessageParam['role']
@@ -70,9 +71,9 @@ export const openAIRequest = (
     return {
       ...common,
       messages: body.system ? [{ role: 'system', content: body.system }, ...messages] : messages,
-      ...(deepSeek
-        ? { max_tokens: body.max_tokens, thinking: body.thinking }
-        : { max_completion_tokens: body.max_tokens }),
+      // OpenAI 兼容端点普遍认 max_tokens；LongCat 官方文档也只声明了该字段。
+      max_tokens: body.max_tokens,
+      ...(deepSeek || supportsThinking ? { thinking: body.thinking } : {}),
     }
   }
   return {
@@ -101,6 +102,25 @@ const record = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
 
 const asString = (value: unknown) => (typeof value === 'string' ? value : undefined)
+
+/**
+ * 不同 OpenAI 兼容实现可能把思考增量放在字符串字段里，也可能包成
+ * { content } / { text } / { thinking }。统一取出文本，避免 LongCat
+ * 或后续兼容网关的思考内容被丢弃。
+ */
+const reasoningText = (value: unknown): string | undefined => {
+  const direct = asString(value)
+  if (direct !== undefined) {
+    return direct
+  }
+  const detail = record(value)
+  return (
+    asString(detail.content) ??
+    asString(detail.text) ??
+    asString(detail.thinking) ??
+    asString(detail.reasoning_content)
+  )
+}
 
 const openAIUsage = (value: unknown, format: OpenAIFormat): MessageUsage | undefined => {
   const usage = record(value)
@@ -134,7 +154,7 @@ const readChatChunk = (payload: Record<string, unknown>): OpenAIFrame => {
   const finish = asString(choice.finish_reason)
   return {
     text: asString(delta.content) ?? asString(delta.refusal),
-    thinking: asString(delta.reasoning_content) ?? asString(delta.reasoning),
+    thinking: reasoningText(delta.reasoning_content) ?? reasoningText(delta.reasoning) ?? reasoningText(delta.thinking),
     stop: finish && Object.hasOwn(stopReasons, finish) ? stopReasons[finish] : undefined,
     usage: openAIUsage(payload.usage, 'chat'),
     title: asString(delta.title),

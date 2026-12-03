@@ -84,7 +84,7 @@ const BRIDGE_METHODS: string[] = [
   'statusInset', 'buttonNavigationInset', 'systemFontScale',
   'openAppPermissions', 'getMusicVolume', 'openSourcePage',
   'readApiKey', 'writeApiKey', 'readChatConfig', 'writeChatConfig',
-  'beginChatRequest', 'cancelChatRequest',
+  'beginChatRequest', 'cancelChatRequest', 'testExternalApi',
   'readAccountProfile', 'writeAccountProfile',
   'setDarkBars', 'setHandlesBack', 'setBackPreviewEnabled',
   'setPickerKind',
@@ -224,6 +224,11 @@ struct Index {
       this.bridge.releaseSpeech()
     } catch (err) {
       console.warn(`releaseSpeech failed: ${JSON.stringify(err)}`)
+    }
+    try {
+      this.bridge.releaseChatProxy()
+    } catch (err) {
+      console.warn(`releaseChatProxy failed: ${JSON.stringify(err)}`)
     }
   }
 
@@ -394,6 +399,20 @@ struct Index {
         this.diag3 = `ERR ${e} ${u.length > 40 ? u.substring(0, 40) : u}`.substring(0, 120)
         this.diagErr = true
         console.error(`resource error: ${u} ${e}`)
+      })
+      // ArkWeb 未注册这些回调时，window.confirm/alert/prompt 会永久阻塞渲染线程。
+      // 应用内已使用自己的确认框；这里一律立即取消，作为任何遗留调用的兜底。
+      .onAlert((event: OnAlertEvent) => {
+        event.result.handleCancel()
+        return true
+      })
+      .onConfirm((event: OnConfirmEvent) => {
+        event.result.handleCancel()
+        return true
+      })
+      .onPrompt((event: OnPromptEvent) => {
+        event.result.handleCancel()
+        return true
       })
       .darkMode(WebDarkMode.Auto)
       // 与启动窗口背景同色：Web 首帧尚未绘制时不会露出系统默认白底，

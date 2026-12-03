@@ -26,6 +26,8 @@ type AndroidBridge = {
   writeChatConfig: (value: string | null) => boolean
   beginChatRequest: (endpoint: string, format: string, body: string) => string | null
   cancelChatRequest: (id: string) => void
+  /** GET /models 连接测试，结果经 android-external-api-test 异步回传 */
+  testExternalApi?: (url: string, apiKey: string) => string
   readAccountProfile: () => string | null
   writeAccountProfile: (value: string | null) => boolean
   setDarkBars: (dark: boolean) => void

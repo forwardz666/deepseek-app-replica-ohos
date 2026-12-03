@@ -2,6 +2,7 @@ import { webview } from '@kit.ArkWeb'
 import { bundleManager, common } from '@kit.AbilityKit'
 import { UIContext } from '@kit.ArkUI'
 import { BridgeHost, GallerySaveUiHandler } from '../services/BridgeHost'
+import { ChatProxyService } from '../services/ChatProxyService'
 import { StorageService } from '../services/StorageService'
 import { HistoryExportService } from '../services/HistoryExportService'
 import { ImageSaveService } from '../services/ImageSaveService'
@@ -26,6 +27,7 @@ export class DeepSeekBridge extends BridgeHost {
   private readonly imageSave: ImageSaveService
   private readonly recording: RecordingService
   private readonly speech: SpeechService
+  private readonly chatProxy: ChatProxyService
 
   constructor(controller: webview.WebviewController, context: common.UIAbilityContext) {
     super(controller, context)
@@ -34,6 +36,7 @@ export class DeepSeekBridge extends BridgeHost {
     this.imageSave = new ImageSaveService(this)
     this.recording = new RecordingService(this)
     this.speech = new SpeechService(this)
+    this.chatProxy = new ChatProxyService(this, this.storage)
   }
 
   override attachUIContext(ctx: UIContext): void {
@@ -113,13 +116,24 @@ export class DeepSeekBridge extends BridgeHost {
     return this.storage.writeAccountProfile(value)
   }
 
-  // ===== 自定义接口 SSE 转发（官方 API 直连，返回 null 走 Web 层防护） =====
+  // ===== 自定义接口 SSE 转发（原生流式请求，避开 WebView CORS） =====
 
-  beginChatRequest(_endpoint: string, _format: string, _body: string): string | null {
-    return null
+  beginChatRequest(endpoint: string, format: string, body: string): string | null {
+    return this.chatProxy.begin(endpoint, format, body)
   }
 
-  cancelChatRequest(_id: string): void {
+  cancelChatRequest(id: string): void {
+    this.chatProxy.cancel(id)
+  }
+
+  /** 外部接口 GET /models 连接测试；结果经 android-external-api-test 回传。 */
+  testExternalApi(url: string, apiKey: string): string {
+    return this.chatProxy.test(url, apiKey)
+  }
+
+  /** 页面销毁时取消仍在进行的流，避免旧回调写入已关闭的 WebView。 */
+  releaseChatProxy(): void {
+    this.chatProxy.release()
   }
 
   // ===== 窗口/主题 =====

@@ -15,6 +15,7 @@ export const ACCEPT = ACCEPTED_EXTS.map((ext) => `.${ext}`).join(',')
 export const MAX_SIZE_MB = 64
 /** 按 user_data 上传的文件（纯文本、代码、表格、电子书）原文件上限更小 */
 export const MAX_USER_DATA_SIZE_MB = 32
+export const MAX_PDF_SIZE_MB = 100
 export const MAX_COUNT = 50
 /** 同时上传的文件数 */
 const MAX_CONCURRENT = 3
@@ -40,9 +41,11 @@ export const getUploadPurpose = (name: string, isImage: boolean): FilePurpose | 
 
 /** 文件允许的最大体积（MB），按上传时的 purpose 区分 */
 const getMaxSizeMB = (file: File) =>
-  getUploadPurpose(file.name, isAttachmentImage(file)) === 'user_data'
-    ? MAX_USER_DATA_SIZE_MB
-    : MAX_SIZE_MB
+  getFileExt(file.name) === 'pdf'
+    ? MAX_PDF_SIZE_MB
+    : getUploadPurpose(file.name, isAttachmentImage(file)) === 'user_data'
+      ? MAX_USER_DATA_SIZE_MB
+      : MAX_SIZE_MB
 
 /** 添加前校验：格式 → 大小 → 数量，任一不满足即整批不添加 */
 export const validateFiles = (files: File[], currentCount: number): TranslationMessage | null => {

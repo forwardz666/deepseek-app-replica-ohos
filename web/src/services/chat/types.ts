@@ -7,6 +7,7 @@ import type {
   StopDetails,
   StopReason,
   TextCitation,
+  WebSearchApiResult,
 } from '../api/types.js'
 import type { UploadedImage } from '../imageUpload.js'
 
@@ -26,6 +27,8 @@ export type FileAttachment = {
   isImage: boolean
   /** 具体 MIME；导入时没有原件或无法识别的为空字符串，不影响图片身份。 */
   mimeType: string
+  /** 外部接口 PDF 经 DeepSeek Files API 解析后的 file_id；仅 PDF 使用。 */
+  deepseekDocumentFileId?: string
 }
 
 /** 本地消息的分支关系；字段缺省时按线性消息列表处理。 */
@@ -74,16 +77,38 @@ export type ReplyBlock = ThinkingPart | TextPart | ServerToolBlock
  */
 export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 
+/** 外部聊天接口中 PDF 的解析状态；第一版只支持文字型 PDF。 */
+export type PdfDocumentState = {
+  status: 'validating' | 'parsing' | 'extracting' | 'ready' | 'error'
+  fileName: string
+  pageCount?: number
+  error?: string
+}
+
+/** 外部聊天接口由 App 侧调用 DeepSeek Search API 时的搜索快照。 */
+export type ExternalSearchState = {
+  status: 'searching' | 'done' | 'error'
+  query: string
+  results: WebSearchApiResult[]
+  error?: string
+}
+
 export type AssistantMessage = MessageBranch & {
   id: string
   role: 'assistant'
   createdAt: number
+  /** 本条回答实际使用的聊天后端；旧消息没有该字段时按 DeepSeek 处理。 */
+  providerId?: 'deepseek' | 'external'
   /** 未记录模型时为 null，续写使用当前默认模型。 */
   model: ChatModel | null
   /** 请求时是否开启深度思考 */
   thinking?: boolean
-  /** 请求时是否声明 deepseek_web_search；关闭时仍声明 deepseek_read_url */
+  /** 请求时是否开启联网搜索；外部接口下表示由 App 调用 DeepSeek Search API。 */
   search?: boolean
+  /** 外部接口的联网搜索状态与结果；DeepSeek 官方接口继续使用 ServerToolBlock。 */
+  externalSearch?: ExternalSearchState
+  /** 外部接口 PDF 的本地校验/DeepSeek 解析/证据提取状态。 */
+  pdfDocument?: PdfDocumentState
   /** 本轮请求的系统信息快照；各回答版本独立保存，续写沿用。历史消息中缺省的快照保持为空。 */
   latestReminder?: string
   /** 是否允许作为续写前缀；仍需满足回复状态与内容限制。 */
@@ -129,7 +154,7 @@ export type Session = {
    * 本会话使用的接口与模型。两者都缺省时跟随全局默认。
    * 只存 id，不存完整配置：改了 Provider 的名称或 Key 不影响已有会话。
    */
-  providerId?: string
+  providerId?: 'deepseek' | 'external'
   modelId?: string
 }
 

@@ -75,6 +75,20 @@ export class BridgeHost {
   }
 
   /**
+   * 派发 detail 已经是 JSON 对象的事件。
+   * android-custom-chat 的监听器直接读取 event.detail.id / type，不能再用字符串包裹。
+   */
+  dispatchJsonEvent(name: string, detailJson: string): void {
+    try {
+      this.controller.runJavaScript(
+        `window.dispatchEvent(new CustomEvent('${name}', { detail: ${detailJson} }))`
+      )
+    } catch (err) {
+      console.error(`dispatch json ${name} failed: ${JSON.stringify(err)}`)
+    }
+  }
+
+  /**
    * 跟随系统语言的轻提示。
    *
    * 必须全程 try/catch：全局 promptAction.showToast 在 API 18 起已废弃，

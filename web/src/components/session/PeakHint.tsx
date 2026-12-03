@@ -14,9 +14,10 @@ const TICK = 60_000
  * 其余时段含周末与法定节假日全天空闲；空闲价是高峰价的一半。
  * 只在官方端点下显示——自定义网关的计费与官方峰谷无关，提示会误导。
  */
-export const PeakHint = () => {
+export const PeakHint = ({ providerId }: { providerId?: 'deepseek' | 'external' } = {}) => {
   const t = useTranslate()
-  const customEndpoint = useSettings((state) => Boolean(state.chatConfig.endpoint))
+  const activeBackend = useSettings((state) => state.activeChatBackend)
+  const customEndpoint = (providerId ?? activeBackend) === 'external'
   const [peak, setPeak] = useState(() => isPeakTime(new Date()))
   const [stale, setStale] = useState(() => !hasHolidayData(new Date()))
 

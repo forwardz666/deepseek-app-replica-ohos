@@ -114,11 +114,17 @@ export const uploadFile = async (
   apiKey: string,
   file: File,
   purpose: FilePurpose | null,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  expiresAfterSeconds?: number
 ): Promise<FileObject> => {
   const form = new FormData()
   if (purpose) {
     form.append('purpose', purpose)
+  }
+  // Files API 要求 purpose 在 file 之前；expires_after 也必须在 file 之前。
+  if (expiresAfterSeconds !== undefined) {
+    form.append('expires_after[anchor]', 'created_at')
+    form.append('expires_after[seconds]', String(expiresAfterSeconds))
   }
   form.append('file', file)
   const response = await request(`${ANTHROPIC_BASE_URL}/files`, {
@@ -271,7 +277,8 @@ const customMessagesRequest = ({ model, system, messages, max_tokens }: CreateMe
 type NativeChatEvent = { id: string } & (
   | { type: 'headers'; status: number; mime: string }
   | { type: 'data'; bytes: string }
-  | { type: 'end' | 'error' }
+  | { type: 'error'; message?: string }
+  | { type: 'end' }
 )
 
 const openAndroidChat = (
@@ -337,7 +344,7 @@ const openAndroidChat = (
         receiver.close()
         break
       case 'error':
-        fail(new ApiError('network', ''))
+        fail(new ApiError('network', chunk.message ?? ''))
         break
     }
   }
@@ -377,7 +384,7 @@ async function* streamCompatibleMessage(
     JSON.stringify(
       format === 'messages'
         ? customMessagesRequest(requestBody)
-        : openAIRequest(format, requestBody, deepSeek)
+        : openAIRequest(format, requestBody, deepSeek, config.supportsThinking)
     )
   signal.throwIfAborted()
   const native =

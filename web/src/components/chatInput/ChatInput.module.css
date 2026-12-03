@@ -305,6 +305,15 @@
     cursor: not-allowed;
   }
 
+  &[data-unavailable=''] {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &[data-unavailable='']:hover {
+    background-color: transparent;
+  }
+
   &.selected {
     background-color: var(--dsw-alias-button-ghost-active-fill);
     color: var(--dsw-alias-brand-text);

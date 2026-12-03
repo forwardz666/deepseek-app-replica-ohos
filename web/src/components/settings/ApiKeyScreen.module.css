@@ -54,6 +54,15 @@
   opacity: 0.5;
 }
 
+.form .secondary {
+  min-height: 44px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  color: var(--dsw-alias-label-primary);
+  background: transparent;
+  font: inherit;
+}
+
 .form a {
   justify-self: center;
   color: var(--dsw-alias-brand-text);

@@ -39,11 +39,46 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 | 相册选图发送（多模态输入） | ✅（应用内最近照片网格 + 相册） | 部分可用（手机/平板：图片按钮一步直达系统图库，文件按钮走文件管理器；PC 全部走系统文件选择器；应用内最近照片网格未适配） |
 | 保存图片到本地 | ✅（系统图库） | ✅（三级通道存入系统相册：系统保存页 → 相册确认框 → 免弹窗直写；仅 2in1 在全部不可用时退到下载目录） |
 | 账户余额与用量统计 | — | ✅（余额走官方 `GET /user/balance`；用量与费用为本机统计，按官方公开价格估算，另提示峰谷时段） |
+| 外部 API 聊天 | — | ✅（通用 OpenAI/Anthropic 兼容配置；内置 LongCat 2.5 模板，第一版验证 OpenAI Chat Completions） |
 | 返回键 / 侧滑手势状态机 | ✅（含预测性返回动画） | ✅（返回键与侧滑按 Web 协议逐层关闭；预测性返回动画未适配） |
 
 > 当前在 **手机 / 平板 / PC（2in1）设备（OpenHarmony API 26）** 上验证，其他设备形态未逐一测试。
 
 ## 更新记录
+
+### v1.0.50
+
+- **LongCat 支持读取 PDF（第一版仅文字型 PDF）**：PDF 只在用户点击发送后处理，App 先用 `pdf-lib` 在本地校验文件签名、是否加密、页数和大小；校验失败不会调用任何远程 API。
+- **使用 DeepSeek 文档解析而非 OCR**：校验通过后按 PDF 附件上传 DeepSeek Files API，`purpose=text_recognition`，解析成功后保存 `file_id`。
+- **增加文档证据提取步骤**：由于 LongCat 不能直接读取 DeepSeek 的 `file_id`，使用 `deepseek-flash` 从已解析文档中提取与当前问题相关的原文、表格和页码，再交给 LongCat 生成最终回答。
+- **PDF 缓存**：同一 PDF 的 DeepSeek `file_id` 写回附件，后续追问复用解析结果，避免重复支付文档解析页数费；DeepSeek 文件按 7 天有效期上传。
+- **其他格式不变**：DOCX / PPTX / XLSX 继续本地提取文字；图片继续使用 LongCat 视觉输入；仅 PDF 进入 DeepSeek 文档解析流程。
+- **限制**：PDF 最大 100 MB、最多 300 页；本地加密或损坏文件直接拒绝；第一版只处理以文字为主的 PDF，复杂图表/扫描版式的视觉还原留待后续。
+- **费用**：文档解析按成功页数计费（每 1,000 页 1.5 元），另加 DeepSeek 证据提取的 token 费用和 LongCat 最终回答的 token 费用。
+
+### v1.0.48
+
+- **LongCat 接入 DeepSeek 联网搜索**：外部 API 下开启搜索后，App 调用 DeepSeek Search API（`POST /v1/tools/search`），取前 5 条结果注入 LongCat 本轮系统上下文，再由 LongCat 流式回答。搜索词和结果会经过 DeepSeek，需要 DeepSeek API Key。
+- **搜索来源展示**：回答结束后显示网页数量与前 4 个站点图标，点击复用搜索结果面板查看标题、摘要和链接。
+- **搜索状态与错误**：搜索期间显示“搜索中…”，搜索无结果或失败时明确停止本轮并显示原因，不静默降级。
+- **费用**：DeepSeek Search API 按成功请求计费，每 1,000 次 5 元；失败、无结果不计费。LongCat 对话费用仍由 LongCat 账户承担。
+- 本版采用固定预搜索方案；LongCat 自主决定搜索词与多轮工具调用的方案 B 预留到 v1.0.49 评估。
+
+### v1.0.47
+
+- **修复 LongCat 外部接口非流式输出**：原生 SSE 转发不再等待 `requestInStream` 的 Promise 或完整 `dataEnd` 才发送 headers。现在 `headersReceive`、第一块 `dataReceive` 或请求状态任一先到就立即放行；后续 chunk 逐块送往 Web，恢复逐字显示。
+- **修复思考过程不显示**：在流式恢复的基础上补充 `reasoning_content` / `reasoning` / `thinking` 以及对象包裹形式的思考增量解析。LongCat 开启 `thinking` 后应能在回答生成期间显示思考内容。
+- **明确联网限制**：LongCat 官方网页版有联网搜索，但公开 API 目前没有内置 `web_search`；本版不会用 DeepSeek 联网冒充 LongCat 联网。外部接口下搜索按钮保持不可用，点击会明确说明原因。
+- 本版只处理流式输出与思考展示，联网搜索仍留到 v1.0.48 讨论后再做。
+
+### v1.0.46
+
+- **通用外部 API 聊天**：设置 → 账户 → 外部 API 可配置名称、完整接口地址、协议格式、模型名、API Key 和是否支持 `thinking`。LongCat 2.5 只是预填模板，不写死服务商。
+- **内置 LongCat 2.5 模板**：`https://api.longcat.chat/openai/v1/chat/completions`，模型 `LongCat-2.5`，支持流式输出与深度思考参数。
+- **原生 SSE 转发**：补齐 `beginChatRequest` / `cancelChatRequest` 的鸿蒙实现，外部请求不再受 `file://` CORS 限制；新增 `testExternalApi`，通过 `GET /models` 做连接测试。
+- **可靠切换**：输入框上方使用始终渲染的 DeepSeek / 外部 API 两个固定按钮；会话记录自己的 `providerId`，新会话跟随上次选择，回答底部显示外部模型名。
+- **能力边界**：外部接口第一版只承担聊天；智能搜索自动置灰。DeepSeek 继续负责联网、语音、文档和余额。没有 DeepSeek Key 时也可以只用外部接口聊天。
+- **已知限制**：OpenAI Responses 与 Anthropic Messages 配置入口已保留，但第一版只在 OpenAI Chat Completions（LongCat 2.5）上做端到端目标验证。
 
 ### v1.0.45
 
@@ -185,16 +220,18 @@ DeepSeek App Replica 的 HarmonyOS（OpenHarmony）适配版 —— 尽可能复
 
 1. 安装并打开应用，进入「设置」。
 2. 在 API 配置中填入你在 [DeepSeek 开放平台](https://platform.deepseek.com) 申请的 API Key。
-3. 返回主页面即可开始对话；首次启动会申请「下载目录」权限（用于导出历史对话到 `Download/DeepSeek Replica/`）。使用语音输入时系统会询问麦克风权限。
+   - 如需使用外部 API：设置 → 账户 → 外部 API，填入接口地址、模型名和 Key；内置 LongCat 2.5 模板可直接补 Key 后保存。
+   - 没有 DeepSeek Key 时也可以只用外部 API；联网、文档和 DeepSeek API 语音会保持不可用。
+3. 返回主页面即可开始对话；输入框上方可切换 DeepSeek / 外部 API。首次启动会申请「下载目录」权限（用于导出历史对话到 `Download/DeepSeek Replica/`）。使用语音输入时系统会询问麦克风权限。
 4. 如需迁移数据：在 Android 版中使用「导出所有历史对话」生成备份 ZIP，在本应用中导入即可。
 
 ## Web 层来源与许可
 
 `web/` 目录中的客户端来自 **[@LiJiaHua1024/deepseek-app-replica](https://github.com/LiJiaHua1024/deepseek-app-replica)**（GPL-3.0），本仓库在其基础上做了 HarmonyOS 适配，主要改动：
 
-- `src/app/android.ts` —— 对齐鸿蒙原生桥契约（`window.DeepSeekAndroid`，30 个方法）
+- `src/app/android.ts` —— 对齐鸿蒙原生桥契约（`window.DeepSeekAndroid`，覆盖存储、导出、选择器、录音、系统语音与原生 HTTP 流）
 - 语音输入 / 朗读接入 `@hms.ai.textToSpeech`、`@hms.ai.speechRecognizer`
-- 移除多接口与自定义端点功能，回归单一 DeepSeek 官方接口
+- DeepSeek 保持为内置基础设施；新增通用外部 API 聊天配置，内置 LongCat 2.5 模板但不写死服务商
 - 移动端交互修复（hover 粘滞、动态界面事件传递等）
 
 本项目同样以 **GPL-3.0** 发布，与上游一致。上游原版面向 Android，其 `android/` 目录保留在 `web/android/` 中仅作参考。
@@ -249,7 +286,15 @@ hvigorw assembleHap --mode module -p product=default --no-daemon
 
 > Web 层源码已随本仓库提供（`web/` 目录），无需再去上游拉取。上游原版面向 Android，其 `android/` 子目录在 `web/android/` 中仅作参考，不参与鸿蒙构建。
 >
-> **若用 webpack 代替 rspack 构建**（rspack 的 native binding 在部分 ARM 环境没有预编译包）：必须让 `.ts` 走 `esbuild-loader` 的 `loader: 'ts'`、`.tsx` 走 `loader: 'tsx'`。两个都用 `tsx` 会把 `.ts` 里的 `<T>(x) => ...` 泛型箭头函数误判成 JSX 元素而报错。
+> **若用 webpack 代替 rspack 构建**（rspack 的 native binding 在部分 ARM 环境没有预编译包）：仓库提供 `web/webpack.config.mjs`，先安装构建依赖，再执行：
+>
+> ```bash
+> cd web
+> npm install --no-save --legacy-peer-deps webpack webpack-cli html-webpack-plugin copy-webpack-plugin style-loader css-loader esbuild-loader esbuild
+> npx webpack --config webpack.config.mjs
+> ```
+>
+> 注意让 `.ts` 走 `esbuild-loader` 的 `loader: 'ts'`、`.tsx` 走 `loader: 'tsx'`。两个都用 `tsx` 会把 `.ts` 里的 `<T>(x) => ...` 泛型箭头函数误判成 JSX 元素而报错。
 
 ## 项目结构
 

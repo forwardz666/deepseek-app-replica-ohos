@@ -40,7 +40,7 @@ export const SessionView = memo(function SessionView({
         footer={
           <div className={styles.inputContainer}>
             <ChatInput sessionId={session.id} />
-            <PeakHint />
+            <PeakHint providerId={session.providerId} />
             <div className={styles.caveatSlot}>
               <div className={styles.caveat}>
                 {t(android ? 'androidContentCaveat' : 'contentCaveat')}

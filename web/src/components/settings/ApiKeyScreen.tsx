@@ -1,8 +1,8 @@
-import { useState } from 'react'
 import whale from '../../assets/deepseek-whale.svg'
 import { openAndroidPage } from '../../app/openAndroidPage.js'
 import { useTranslate } from '../../i18n/index.js'
 import { useApiKeyForm } from './useApiKeyForm.js'
+import { openSettings } from './settingsDialogState.js'
 import styles from './ApiKeyScreen.module.css'
 
 export const ApiKeyScreen = () => {
@@ -39,6 +39,13 @@ export const ApiKeyScreen = () => {
         ) : null}
         <button type="submit" disabled={form.verifying || !form.value.trim()}>
           {t(form.verifying ? 'apiKeyVerifying' : 'confirm')}
+        </button>
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={() => openSettings('externalApi')}
+        >
+          {t('externalApiSettings')}
         </button>
         <a
           href="https://platform.deepseek.com/api_keys"

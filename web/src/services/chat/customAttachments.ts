@@ -68,6 +68,11 @@ export const prepareCustomAttachments = async (
     const blocks: CustomAttachment[] = []
     for (const file of user.files) {
       signal.throwIfAborted()
+      // PDF 由 streamReply 的 DeepSeek 文档解析 + 证据提取流程处理，
+      // 不能再走 Base64 document / 本地纯文本读取；其他格式保持原逻辑。
+      if (getFileExt(file.name) === 'pdf') {
+        continue
+      }
       const blob = await loadFile(file.id)
       const part = blob ? await toInlineBlock(format, file, blob, signal) : undefined
       if (part) {

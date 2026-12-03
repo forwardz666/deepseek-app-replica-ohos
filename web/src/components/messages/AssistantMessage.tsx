@@ -34,6 +34,7 @@ import { ReadAloudButton } from './ReadAloudButton.js'
 import { CopyButton } from './CopyButton.js'
 import { ReplyArea } from './ReplyArea.js'
 import { useReplyView } from './useReplyView.js'
+import type { Source } from '../../services/chat/view.js'
 import {
   BranchSwitcher,
   type MessageVersions,
@@ -61,9 +62,10 @@ export const AssistantMessage = memo(function AssistantMessage({
   onSelectVersion: SelectMessageVersion
 }) {
   const t = useTranslate()
-  const customEndpoint = useSettings((state) => Boolean(state.chatConfig.endpoint))
-  const format = useSettings((state) => state.chatConfig.format)
-  const canReadAloud = useSettings((state) => Boolean(state.apiKey))
+  const customEndpoint = message.providerId === 'external'
+  const canReadAloud = useSettings(
+    (state) => Boolean(state.apiKey) || state.ttsVoice === 'local'
+  )
   const view = useReplyView(message, streaming)
   const panelEntry = useSearchPanel((state) => state.entry)
   const notice = streaming ? null : describeReply(message)
@@ -124,7 +126,42 @@ export const AssistantMessage = memo(function AssistantMessage({
   }, [customEndpoint, isLast, message.id, message.stopReason, responseText, streaming])
   const waiting =
     streaming && view.steps.length === 0 && !view.answer && (android || !message.thinking)
+  const searching = streaming && message.externalSearch?.status === 'searching'
+  const pdfStatus = streaming ? message.pdfDocument?.status : undefined
+  const pdfProcessing =
+    pdfStatus === 'validating' || pdfStatus === 'parsing' || pdfStatus === 'extracting'
+  const pdfStatusText =
+    pdfStatus === 'validating'
+      ? t('pdfValidating')
+      : pdfStatus === 'parsing'
+        ? t('pdfParsing')
+        : pdfStatus === 'extracting'
+          ? t('pdfExtracting')
+          : ''
   const summaryEntry = `${message.id}-summary`
+  const externalSummaryEntry = `${message.id}-external-summary`
+  const externalSources = useMemo<Source[]>(() => {
+    const results = message.externalSearch?.results ?? []
+    return results.map((result, index) => {
+      let siteName = result.siteName ?? ''
+      if (!siteName) {
+        try {
+          siteName = new URL(result.url).hostname.replace(/^www\./, '')
+        } catch {
+          siteName = ''
+        }
+      }
+      return {
+        url: result.url,
+        title: result.title,
+        siteName,
+        publishedAt: result.publishedAt,
+        snippet: result.summary || result.snippet || null,
+        siteIcon: result.siteIcon,
+        index: index + 1,
+      }
+    })
+  }, [message.externalSearch?.results])
   return (
     <div className={styles.message}>
       {refused ? null : (
@@ -262,7 +299,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                     <button
                       type="button"
                       className={styles.noticeAction}
-                      onClick={() => openSettings(customEndpoint ? 'advanced' : 'data')}
+                      onClick={() => openSettings(customEndpoint ? 'externalApi' : 'data')}
                     >
                       {t('changeApiKey')}
                     </button>
@@ -297,7 +334,24 @@ export const AssistantMessage = memo(function AssistantMessage({
           />
         ) : null}
       </div>
-      {waiting ? (
+      {pdfProcessing ? (
+        <div className={styles.waiting} role="status">
+          <span className={styles.searchingText}>
+            {pdfStatusText}
+            {message.pdfDocument?.fileName ? ` · ${message.pdfDocument.fileName}` : ''}
+          </span>
+          {[0, 1, 2].map((index) => (
+            <span key={index} className={styles.waitingDot} />
+          ))}
+        </div>
+      ) : searching ? (
+        <div className={styles.waiting} role="status">
+          <span className={styles.searchingText}>{t('messageSearching')}</span>
+          {[0, 1, 2].map((index) => (
+            <span key={index} className={styles.waitingDot} />
+          ))}
+        </div>
+      ) : waiting ? (
         <div className={styles.waiting}>
           {[0, 1, 2].map((index) => (
             <span key={index} className={styles.waitingDot} />
@@ -327,8 +381,46 @@ export const AssistantMessage = memo(function AssistantMessage({
           </span>
         </div>
       ) : null}
+      {!streaming && !refused && externalSources.length > 0 ? (
+        <div
+          className={clsx(
+            styles.summary,
+            panelEntry === externalSummaryEntry && styles.summaryActive
+          )}
+          role="button"
+          tabIndex={0}
+          aria-expanded={panelEntry === externalSummaryEntry}
+          onClick={() => toggleSearchPanel(externalSummaryEntry, externalSources)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              toggleSearchPanel(externalSummaryEntry, externalSources)
+            }
+          }}
+        >
+          <SiteThumbnails sources={externalSources} />
+          <span>
+            {t(
+              externalSources.length === 1 ? 'messageSearchResult' : 'messageSearchResults',
+              { count: externalSources.length }
+            )}
+          </span>
+        </div>
+      ) : null}
+      {!streaming && !refused && message.pdfDocument?.status === 'ready' ? (
+        <div className={styles.pdfBadge} title={message.pdfDocument.fileName}>
+          <span>{t('pdfReady')}</span>
+          <span className={styles.pdfBadgeName}>{message.pdfDocument.fileName}</span>
+          {message.pdfDocument.pageCount ? (
+            <span>{t('pdfPageCount', { count: message.pdfDocument.pageCount })}</span>
+          ) : null}
+        </div>
+      ) : null}
       {streaming ? null : (
         <div className={styles.bottom}>
+          {message.providerId === 'external' && message.model ? (
+            <span className={styles.modelTag}>{message.model}</span>
+          ) : null}
           <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
           <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
             {copyText ? (
@@ -359,7 +451,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               }}
             />
           </div>
-          {isLast && !customEndpoint && format === 'messages' && canContinueReply(message) ? (
+          {isLast && !customEndpoint && canContinueReply(message) ? (
             <Button
               variant="outlined"
               size="s"

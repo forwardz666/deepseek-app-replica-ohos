@@ -10,7 +10,12 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
-import { setSearch, setThinking, useSettings } from '../../services/settings.js'
+import {
+  setActiveChatBackend,
+  setSearch,
+  setThinking,
+  useSettings,
+} from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -40,6 +45,7 @@ import { AndroidAttachments } from './AndroidAttachments.js'
 import { AndroidDraftAttachments } from './AndroidDraftAttachments.js'
 import { AndroidImageViewer } from '../files/AndroidImageViewer.js'
 import { AndroidVoiceOverlay } from './AndroidVoiceOverlay.js'
+import { ChatBackendSwitch } from './ChatBackendSwitch.js'
 import { useHoldToTalk } from './useHoldToTalk.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
@@ -56,7 +62,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const t = useTranslate()
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments } = draft
-  const customEndpoint = useSettings((state) => Boolean(state.chatConfig.endpoint))
+  const activeChatBackend = useSettings((state) => state.activeChatBackend)
+  const externalConfig = useSettings((state) => state.chatConfig)
+  const sessionProvider = useChatStore((state) =>
+    sessionId ? state.sessionCache[sessionId]?.providerId : undefined
+  )
+  const customEndpoint =
+    (sessionId === null ? activeChatBackend : (sessionProvider ?? 'deepseek')) === 'external'
   const apiKey = useSettings((state) => state.apiKey)
   const uploadKey = customEndpoint ? null : apiKey
   const setText = (value: string) => setDraftText(sessionId, value)
@@ -78,6 +90,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   const search = useSettings((state) => state.search)
+  const thinkingAvailable = !customEndpoint || externalConfig.supportsThinking
+  const effectiveThinking = thinkingAvailable ? thinking : false
+  // 外部接口没有内置搜索；配置了 DeepSeek Key 时，由 App 调用 DS Search API。
+  const searchAvailable = !customEndpoint || Boolean(apiKey)
+  const effectiveSearch = searchAvailable ? search : false
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
@@ -87,6 +104,15 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const preview = attachments.find((item) => item.id === previewId)
   const [typing, setTyping] = useState(false)
   const sendSpoken = useRef(false)
+
+  // 让全局「当前后端」跟随正在查看的会话，确保 ensureApiKey、设置页和请求层看到同一个选择。
+  useEffect(() => {
+    const next =
+      sessionId === null ? activeChatBackend : (sessionProvider ?? 'deepseek')
+    if (next !== activeChatBackend) {
+      setActiveChatBackend(next)
+    }
+  }, [activeChatBackend, sessionId, sessionProvider])
 
   useEffect(() => {
     if (!uploadKey) {
@@ -361,6 +387,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   return (
     <div className={styles.composer} data-photo-suggestions={photoSuggestions ? '' : undefined}>
+      <ChatBackendSwitch sessionId={sessionId} />
       <div
         data-drawer-gesture-ignore=""
         className={clsx(
@@ -510,25 +537,55 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
              * 且无从恢复 —— 所以不再以端点作为显示前提。
              */}
             <>
-                <Tooltip content={t('deactivatedThinkTooltip')}>
+                <Tooltip
+                  content={
+                    thinkingAvailable
+                      ? t('deactivatedThinkTooltip')
+                      : t('externalApiThinkingUnsupported')
+                  }
+                >
                   <button
                     type="button"
-                    className={clsx(styles.toggle, thinking && styles.selected)}
+                    className={clsx(
+                      styles.toggle,
+                      effectiveThinking && styles.selected
+                    )}
                     aria-label={t('thinkingSwitch')}
-                    aria-pressed={thinking}
+                    aria-pressed={effectiveThinking}
+                    aria-disabled={!thinkingAvailable}
+                    disabled={!thinkingAvailable}
                     onClick={() => setThinking(!thinking)}
                   >
                     <IconThinkOutline14 />
                     <span className={styles.toggleLabel}>{t('thinkingSwitch')}</span>
                   </button>
                 </Tooltip>
-                <Tooltip content={t('deactivatedSearchTooltip')}>
+                <Tooltip
+                  content={
+                    customEndpoint
+                      ? apiKey
+                        ? t('externalApiSearchProvidedByDeepSeek')
+                        : t('externalApiSearchNeedsDsKey')
+                      : t('deactivatedSearchTooltip')
+                  }
+                >
                   <button
                     type="button"
-                    className={clsx(styles.toggle, search && styles.selected)}
+                    className={clsx(
+                      styles.toggle,
+                      effectiveSearch && styles.selected
+                    )}
                     aria-label={t('search')}
-                    aria-pressed={search}
-                    onClick={() => setSearch(!search)}
+                    aria-pressed={effectiveSearch}
+                    aria-disabled={!searchAvailable}
+                    data-unavailable={searchAvailable ? undefined : ''}
+                    onClick={() => {
+                      if (!searchAvailable) {
+                        showToast(t('externalApiSearchNeedsDsKey'))
+                        return
+                      }
+                      setSearch(!search)
+                    }}
                   >
                     <IconGlobeLanguageOutline14 />
                     <span className={styles.toggleLabel}>{t('search')}</span>

@@ -1,6 +1,11 @@
 import { create } from 'zustand'
 import { android } from '../app/android.js'
-import { DEFAULT_CHAT_CONFIG, readChatConfig, type ChatConfig } from './api/chatConfig.js'
+import {
+  DEFAULT_CHAT_CONFIG,
+  isExternalApiReady,
+  readChatConfig,
+  type ChatConfig,
+} from './api/chatConfig.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
@@ -13,6 +18,9 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 /** 语音识别方式：官方 API 转写，或系统本地离线识别（免费，不上传音频） */
 export type AsrMode = 'api' | 'local'
 
+/** 当前聊天后端：DeepSeek 官方，或用户配置的外部兼容接口。 */
+export type ChatBackend = 'deepseek' | 'external'
+
 type AccountProfile = {
   username: string
   avatar: string | null
@@ -22,6 +30,7 @@ type AccountProfile = {
 type Settings = {
   apiKey: string | null
   chatConfig: ChatConfig
+  activeChatBackend: ChatBackend
   accountProfile: AccountProfile
   locale: Locale
   localePreference: LocalePreference
@@ -41,6 +50,7 @@ type Settings = {
 const KEYS = {
   apiKey: 'chat-demo:api-key',
   chatConfig: 'replica:chat-config',
+  activeChatBackend: 'replica:active-chat-backend',
   accountProfile: 'replica:account-profile',
   locale: 'chat-demo:locale',
   location: 'chat-demo:location',
@@ -160,11 +170,20 @@ const initialTtsVoice = (): TtsVoice => {
 /** 未保存过时用**本地离线识别**：免费、不上传音频，与 TTS 默认保持一致 */
 const initialAsrMode = (): AsrMode => (read(KEYS.asrMode) === 'api' ? 'api' : 'local')
 
+const initialChatConfig = (): ChatConfig =>
+  readChatConfig(android ? (android.readChatConfig?.() ?? null) : read(KEYS.chatConfig))
+
+const initialChatConfigValue = initialChatConfig()
+
+const initialChatBackend = (config: ChatConfig): ChatBackend =>
+  read(KEYS.activeChatBackend) === 'external' && isExternalApiReady(config)
+    ? 'external'
+    : 'deepseek'
+
 export const useSettings = create<Settings>(() => ({
   apiKey: android ? android.readApiKey() : read(KEYS.apiKey),
-  chatConfig: readChatConfig(
-    android ? (android.readChatConfig?.() ?? null) : read(KEYS.chatConfig)
-  ),
+  chatConfig: initialChatConfigValue,
+  activeChatBackend: initialChatBackend(initialChatConfigValue),
   accountProfile: initialAccountProfile(),
   locale: resolveLocale(initialLocalePreference()),
   localePreference: initialLocalePreference(),
@@ -248,16 +267,25 @@ export const setApiKey = (apiKey: string | null) => {
   return true
 }
 
-export const setChatConfig = (chatConfig: ChatConfig) => {
-  const value =
-    chatConfig.model || chatConfig.endpoint || chatConfig.format !== DEFAULT_CHAT_CONFIG.format
-      ? JSON.stringify(chatConfig)
-      : null
+export const setChatConfig = (chatConfig: ChatConfig | null) => {
+  const next = chatConfig ?? DEFAULT_CHAT_CONFIG
+  const configured = Boolean(next.name || next.model || next.endpoint || next.apiKey)
+  const value = configured ? JSON.stringify(next) : null
   const persisted = android ? android.writeChatConfig(value) : write(KEYS.chatConfig, value)
   if (persisted) {
-    useSettings.setState({ chatConfig })
+    useSettings.setState({
+      chatConfig: configured ? next : DEFAULT_CHAT_CONFIG,
+      ...(configured || useSettings.getState().activeChatBackend === 'deepseek'
+        ? {}
+        : { activeChatBackend: 'deepseek' as const }),
+    })
   }
   return persisted
+}
+
+export const setActiveChatBackend = (activeChatBackend: ChatBackend) => {
+  write(KEYS.activeChatBackend, activeChatBackend)
+  useSettings.setState({ activeChatBackend })
 }
 
 export const setThinking = (thinking: boolean) => {

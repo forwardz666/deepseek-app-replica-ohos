@@ -2,7 +2,6 @@ import clsx from 'clsx'
 import { android, saveAndroidHistory } from '../../app/android.js'
 import { useRef, useState, type ReactNode } from 'react'
 import {
-  IconChevronRightOutline14,
   IconDarkOutline16,
   IconDataOutline16,
   IconDownloadOutline16,
@@ -40,6 +39,7 @@ import { showToast } from '../base/toastState.js'
 import { ApiKeyConfirm, ApiKeyField, useApiKeyEditor } from './ApiKeyField.js'
 import { ProfileIcon } from './ProfileAvatar.js'
 import { ProfileEditor } from './ProfileEditor.js'
+import { ExternalApiSettings } from './ExternalApiSettings.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
 
@@ -59,6 +59,7 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
     icon: <IconSettingsOutline16 />,
   },
   { value: 'account', label: 'accountManagement', icon: <ProfileIcon /> },
+  { value: 'externalApi', label: 'externalApiSettings', icon: <IconSettingsOutline16 /> },
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },
 ]
 
@@ -110,8 +111,11 @@ const SettingsContent = () => {
               <AsrModeSetting />
               <LocationSetting />
             </>
-          ) : section === 'account' ? (
-            <ProfileEditor />
+          ) : section === 'account' || section === 'externalApi' ? (
+            <>
+              <ProfileEditor />
+              <ExternalApiSettings />
+            </>
           ) : (
             <>
               <ApiKeyField editor={apiKeyEditor} />

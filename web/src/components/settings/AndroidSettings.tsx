@@ -47,6 +47,8 @@ import { UsagePanel } from './UsagePanel.js'
 import { createSettingsPageMotion } from './androidSettingsMotion.js'
 import { ProfileIcon } from './ProfileAvatar.js'
 import { ProfileEditor } from './ProfileEditor.js'
+import { ExternalApiSettings } from './ExternalApiSettings.js'
+import { isExternalApiConfigured } from '../../services/api/chatConfig.js'
 import { closeSettings, useSettingsDialog } from './settingsDialogState.js'
 import styles from './AndroidSettings.module.css'
 
@@ -87,6 +89,7 @@ type Page =
   | 'personalization'
   | 'usage'
   | 'agreements'
+  | 'externalApi'
 type Popup = 'locale' | 'theme' | 'voice' | 'asr' | 'logout' | 'delete' | 'import'
 
 const parentPage: Record<Page, Page | null> = {
@@ -98,6 +101,7 @@ const parentPage: Record<Page, Page | null> = {
   personalization: 'root',
   usage: 'account',
   agreements: 'root',
+  externalApi: 'account',
 }
 
 const PersonalizationIcon = () => (
@@ -339,13 +343,15 @@ const Choice = <T extends string>({
 export const AndroidSettings = ({ chatFrame }: { chatFrame: RefObject<HTMLDivElement> }) => {
   const open = useSettingsDialog((state) => state.open)
   const section = useSettingsDialog((state) => state.section)
-  return open ? (
-    <Settings
-      start={section === 'general' ? 'root' : 'account'}
-      chatFrame={chatFrame}
-      key={section}
-    />
-  ) : null
+  const start: Page =
+    section === 'general'
+      ? 'root'
+      : section === 'externalApi'
+        ? 'externalApi'
+        : section === 'data'
+          ? 'data'
+          : 'account'
+  return open ? <Settings start={start} chatFrame={chatFrame} key={section} /> : null
 }
 
 const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTMLDivElement> }) => {
@@ -358,6 +364,8 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
     foldThinking,
     ttsVoice,
     asrMode,
+    chatConfig,
+    activeChatBackend,
   } = useSettings()
   const tr = (chinese: string, english: string) => (locale === 'zh-CN' ? chinese : english)
   const [page, setPage] = useState<Page>(start)
@@ -413,6 +421,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
     personalization: tr('个性化', 'Personalization'),
     usage: t('settingsUsageTitle'),
     agreements: tr('服务协议', 'Service agreement'),
+    externalApi: tr('外部 API', 'External API'),
   }
   const language = tr('语言', 'Language')
   const appearance = tr('外观', 'Appearance')
@@ -790,6 +799,15 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
                 </div>
               ) : null}
               <Row
+                label={tr('外部 API', 'External API')}
+                value={
+                  isExternalApiConfigured(chatConfig)
+                    ? `${chatConfig.name}${activeChatBackend === 'external' ? ` · ${tr('使用中', 'In use')}` : ''}`
+                    : tr('未配置', 'Not configured')
+                }
+                onClick={() => openPage('externalApi')}
+              />
+              <Row
                 label={labels.usage}
                 onClick={() => openPage('usage')}
               />
@@ -976,6 +994,11 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
         {screen === 'usage' ? (
           <Group>
             <UsagePanel />
+          </Group>
+        ) : null}
+        {screen === 'externalApi' ? (
+          <Group>
+            <ExternalApiSettings />
           </Group>
         ) : null}
         {screen === 'agreements' ? (

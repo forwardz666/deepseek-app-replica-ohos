@@ -248,7 +248,7 @@ export type MessageStreamEvent =
  * POST /anthropic/v1/files 的 purpose：PDF 与 Word、PPT 需要服务端做版面解析；
  * 纯文本、代码、表格与电子书不需要解析，用 user_data。
  */
-export type FilePurpose = 'rich_layout_recognition' | 'user_data'
+export type FilePurpose = 'text_recognition' | 'rich_layout_recognition' | 'user_data'
 
 /** POST /anthropic/v1/files 的响应 */
 export type FileObject = {
@@ -268,4 +268,19 @@ export type ApiErrorBody = {
     param?: string | null
     code?: string | null
   }
+}
+
+
+// ---------- DeepSeek Search API（/v1/tools/search） ----------
+
+/** Search API 的结构化结果；content 仅在 need_content=true 时存在。 */
+export type WebSearchApiResult = {
+  title: string
+  url: string
+  snippet: string
+  summary: string
+  siteName: string | null
+  siteIcon: string | null
+  publishedAt: string | null
+  authority: number
 }
