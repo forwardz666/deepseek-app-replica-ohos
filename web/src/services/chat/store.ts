@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
 import { createId } from '../../utils/id.js'
 import {
   availableChatTargets,
@@ -27,6 +28,7 @@ import {
   uploadAttachment,
   useUploads,
   type AttachmentUpload,
+  checkImageFileIds,
 } from '../attachments.js'
 import { MANY_IMAGES_COUNT, MANY_IMAGES_MAX_EDGE, MAX_IMAGE_EDGE } from '../imageUpload.js'
 import {
@@ -1060,7 +1062,13 @@ const saveUploadedFiles = (sessionId: string, uploads: Map<string, AttachmentUpl
             ...message,
             files: message.files.map((file) => {
               const result = uploads.get(file.id)
-              return result ? { ...file, ...result } : file
+              return result
+                ? {
+                    ...file,
+                    ...result,
+                    imageSizeChecked: file.isImage && result.serverId !== null,
+                  }
+                : file
             }),
           }
         : message
@@ -1069,6 +1077,38 @@ const saveUploadedFiles = (sessionId: string, uploads: Map<string, AttachmentUpl
   persist(sessionId)
 }
 
+/** 写回旧图片尺寸检查结果；serverId 为 null 时保留原件并触发补传。 */
+const saveCheckedFileIds = (
+  sessionId: string,
+  checked: ReadonlyMap<string, string | null>
+) => {
+  if (checked.size === 0) {
+    return
+  }
+  updateSession(sessionId, (session) => ({
+    ...session,
+    messages: session.messages.map((message) =>
+      message.role === 'user' && message.files.some((file) => checked.has(file.id))
+        ? {
+            ...message,
+            files: message.files.map((file) => {
+              if (!checked.has(file.id)) {
+                return file
+              }
+              const serverId = checked.get(file.id) ?? null
+              return {
+                ...file,
+                serverId,
+                serverImage: serverId === null ? undefined : file.serverImage,
+                imageSizeChecked: file.isImage && serverId !== null,
+              }
+            }),
+          }
+        : message
+    ),
+  }))
+  persist(sessionId)
+}
 
 const isPdfFile = (file: FileAttachment) => getFileExt(file.name) === 'pdf'
 
@@ -1132,7 +1172,7 @@ const preparePdfPrompt = async (
   let totalPages = 0
   const validated: Array<{ file: FileAttachment; blob: Blob; pageCount: number }> = []
   for (const file of pdfFiles) {
-    signal.throwIfAborted()
+    throwIfAborted(signal)
     onStatus({ status: 'validating', fileName: file.name })
     const blob = await loadOriginalFile(sessionId, file.id)
     if (!blob) {
@@ -1148,7 +1188,7 @@ const preparePdfPrompt = async (
 
   const sections: string[] = []
   for (const item of validated) {
-    signal.throwIfAborted()
+    throwIfAborted(signal)
     let documentFileId = item.file.deepseekDocumentFileId
     if (!documentFileId) {
       onStatus({
@@ -1241,8 +1281,24 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
   const resultsById = new Map<string, AttachmentUpload>()
   // 停止生成立即生效；上传本身不取消（输入框与其他消息可能共用同一任务），完成后照常写回 serverId
   const aborted = new Promise<never>((_, reject) => {
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    signal.addEventListener('abort', () => reject(getAbortReason(signal)), { once: true })
   })
+  // 旧图片的 file_id 可能来自 4096 像素限制之前；先检查并清除超限 ID，
+  // 然后交给下面的历史附件补传流程重新上传。
+  const checked = await Promise.race([
+    checkImageFileIds(
+      [
+        ...request.question.files,
+        ...getContextRounds(request.history).flatMap(([user]) => user.files),
+      ],
+      signal
+    ),
+    aborted,
+  ])
+  if (checked.size > 0) {
+    saveCheckedFileIds(sessionId, checked)
+    request = refreshRequest(sessionId, request)
+  }
   const uploads = Promise.allSettled(
     request.question.files.map(async (file) => {
       const result = await ensureServerId(apiKey, file)
@@ -1263,7 +1319,7 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
   }
 
   const pending = new Map<string, FileAttachment>()
-  for (const [user] of getContextRounds(request.history).toReversed()) {
+  for (const [user] of getContextRounds(request.history).reverse()) {
     for (const file of user.files) {
       if (!file.serverId && !resultsById.has(file.id) && !pending.has(file.id)) {
         pending.set(file.id, file)
@@ -1271,14 +1327,14 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
     }
   }
   for (const file of pending.values()) {
-    signal.throwIfAborted()
+    throwIfAborted(signal)
     try {
       const result = await Promise.race([ensureServerId(apiKey, file), aborted])
       if (result) {
         saveUploadedFiles(sessionId, new Map([[file.id, result]]))
       }
     } catch {
-      signal.throwIfAborted()
+      throwIfAborted(signal)
     }
   }
 
@@ -1332,7 +1388,7 @@ const uploadRequestImage = async (
     return { serverId: task.serverId, serverImage: task.serverImage }
   }
   const blob = await loadOriginalFile(sessionId, file.id)
-  signal.throwIfAborted()
+  throwIfAborted(signal)
   if (!blob) {
     return null
   }
@@ -1342,7 +1398,7 @@ const uploadRequestImage = async (
   if (result.serverImage?.converted && result.serverImage.maxEdge <= maxEdge) {
     return result
   }
-  signal.throwIfAborted()
+  throwIfAborted(signal)
   return uploadAttachment(apiKey, file.id, blob, file.name, true, options)
 }
 
@@ -1431,7 +1487,7 @@ const reuploadInvalidatedFiles = (sessionId: string, request: Request, error: un
       }
       localIds.push(file.id)
       changed = true
-      return { ...file, serverId: null, serverImage: undefined }
+      return { ...file, serverId: null, serverImage: undefined, imageSizeChecked: false }
     })
     return changed ? { ...message, files } : message
   })
@@ -1680,7 +1736,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           },
           signal,
         })
-        signal.throwIfAborted()
+        throwIfAborted(signal)
         attempt = { ...request, history: context.history }
         let prepared = attempt
         if (!custom) {

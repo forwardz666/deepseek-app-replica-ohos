@@ -26,6 +26,7 @@ import { showToast } from '../components/base/toastState.js'
 import { onUploadNotice } from '../services/attachments.js'
 import { Button } from '../components/base/Button.js'
 import { stopReadAloud } from '../services/speech/readAloud.js'
+import { PdfViewer } from '../components/files/PdfViewer.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import { closeMobileSider, useMobileSider } from '../components/sider/mobileSiderState.js'
 import { MobileSider, Sider } from '../components/sider/Sider.js'
@@ -189,6 +190,7 @@ export const App = () => {
       <>
         <ApiKeyScreen />
         {android ? <AndroidSettings chatFrame={frameRef} /> : <SettingsDialog />}
+        <PdfViewer />
         <Toast />
       </>
     )
@@ -225,6 +227,7 @@ export const App = () => {
         <SearchPanel />
       </div>
       {android ? <AndroidSettings chatFrame={frameRef} /> : <SettingsDialog />}
+      <PdfViewer />
       <Toast />
     </>
   )

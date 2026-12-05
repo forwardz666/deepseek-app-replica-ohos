@@ -228,10 +228,12 @@ export const importArchive = async (
           }
         }
       } else if (
-        index
+        images.has(path) ||
+        (index
           ? imported.has(/^chat_sessions\/([^/]+)_files\//.exec(path)?.[1] ?? '')
-          : currentSessionId && path.startsWith(sessionFilesDir(currentSessionId))
+          : currentSessionId && path.startsWith(sessionFilesDir(currentSessionId)))
       ) {
+        // 先按会话 JSON 声明的图片路径匹配，因此图片即使与另一个会话交错也可导入。
         // 没有被引用的条目不保存，引用了但缺失的图片只展示文件名。
         const id = images.get(path)
         await (id === undefined ? skipEntry(entry) : saveImage(entry, id))

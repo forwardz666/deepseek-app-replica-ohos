@@ -5,6 +5,7 @@ import { android } from '../../app/android.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { IconCopyOutline16, IconEditOutline16, IconSelectTextOutline16 } from '../base/icons.js'
 import { editMessage, retryUpload, targetForSessionId } from '../../services/chat/store.js'
+import { getFileViewType, isImage } from '../../services/attachments.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { UserMessage as UserMessageType } from '../../services/chat/types.js'
 import { Button } from '../base/Button.js'
@@ -101,7 +102,8 @@ export const UserMessage = memo(function UserMessage({
         <div
           className={clsx(
             styles.files,
-            message.files.some((file) => !file.isImage) && styles.filesWithDocuments
+            message.files.some((file) => !isImage(getFileViewType(file.name))) &&
+              styles.filesWithDocuments
           )}
         >
           {message.files.map((file) => (

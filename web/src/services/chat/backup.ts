@@ -51,7 +51,7 @@ export const exportHistory = (): Promise<{ name: string; blob: Blob }> =>
 /** 确认导入后调用：支持合并（默认）或覆盖。先校验 ZIP 并写入暂存，通过后再提交。 */
 export const importHistory = (
   file: File,
-  onProgress?: (status: TranslationMessage) => void,
+  onProgress?: (status: TranslationMessage, progress?: ArchiveProgress) => void,
   mode: ImportMode = 'merge'
 ): Promise<ImportHistoryResult> =>
   enqueueBackup(async () => {
@@ -72,7 +72,7 @@ export const importHistory = (
       const elapsed = performance.now() - started
       const params = { percent, count }
       if (elapsed < 4000 || fraction < 0.03 || fraction >= 1) {
-        onProgress({ key: 'historyImportProgress', params })
+        onProgress({ key: 'historyImportProgress', params }, progress)
         return
       }
       const seconds = Math.ceil((elapsed * (1 - fraction)) / fraction / 1000)
@@ -80,7 +80,7 @@ export const importHistory = (
         seconds < 60
           ? translate('historyImportEtaSeconds', { seconds })
           : translate('historyImportEtaMinutes', { minutes: Math.ceil(seconds / 60) })
-      onProgress({ key: 'historyImportProgressEta', params: { ...params, eta } })
+      onProgress({ key: 'historyImportProgressEta', params: { ...params, eta } }, progress)
     }
 
     if (mode === 'merge') {

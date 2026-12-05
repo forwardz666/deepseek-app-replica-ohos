@@ -1,0 +1,22 @@
+# Upstream Chat Demo 同步记录
+
+- upstream: https://github.com/deepseek-ai/chat-demo
+- upstream base: `v0.1.1` / `5d5dd754ebc1948e977ddb880a9eb5aa25f37b4c`
+- 当前同步目标: `v0.1.4`
+- 当前应用版本: `v1.0.66`
+- DB schema: `13`
+- 同步原则：只移植平台无关的附件、归档、链接安全等核心能力；不覆盖 Native Bridge、Provider 路由、设置 UI 和 DB schema。
+- 已同步:
+  - `GET_FILE_VIEW_TYPE` / 附件类型识别
+  - 上传图片 4096 长边限制与旧图重传检查
+  - 导入进度面板/跨设置关闭保持进度
+  - 图片附件随会话导入与交错条目支持
+  - 旧浏览器数组 API 与 AbortSignal 兼容处理
+  - `useFileView` 附件预览
+  - FileCard 可点击链接
+  - MessageFile / DraftAttachments 链接接入
+  - HTTP/HTTPS URL 过滤
+- 未同步:
+  - 上游 release ZIP（构建产物）
+  - 上游 `db.ts` / `store.ts` 数据结构
+  - 上游设置 UI

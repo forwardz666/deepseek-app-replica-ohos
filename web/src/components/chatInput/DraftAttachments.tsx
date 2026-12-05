@@ -6,6 +6,7 @@ import type { DraftAttachment } from '../../services/chat/drafts.js'
 import { IconCloseFill14, IconRefreshOutline16 } from '../base/icons.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { FileCard } from '../files/FileCard.js'
+import { useFileView } from '../files/useFileView.js'
 import styles from './ChatInput.module.css'
 
 const UPLOADING: UploadTask = { status: 'uploading' }
@@ -60,6 +61,7 @@ const AttachmentItem = ({
   onPreview?: () => void
 }) => {
   const t = useTranslate()
+  const { link } = useFileView(item.file, item.file.name)
   const task = useUploads((state) => state.tasks[item.id] ?? UPLOADING)
   const status = ready ? 'done' : task.status
   const error = !ready && task.status === 'error' ? t(task.error.key, task.error.params) : undefined
@@ -83,6 +85,10 @@ const AttachmentItem = ({
         >
           <img src={item.previewUrl} alt="" />
         </button>
+      ) : status === 'done' && link ? (
+        <a {...link} className={styles.attachmentImageLink} aria-label={item.file.name}>
+          <img src={item.previewUrl} alt={item.file.name} />
+        </a>
       ) : (
         <img src={item.previewUrl} alt={item.file.name} />
       )}
@@ -117,6 +123,7 @@ const AttachmentItem = ({
       error={error}
       onRetry={retry}
       onRemove={onRemove}
+      link={link}
     />
   )
 }

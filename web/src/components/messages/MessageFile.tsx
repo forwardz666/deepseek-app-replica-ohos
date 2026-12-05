@@ -12,6 +12,7 @@ import { IconPhotoErrorFill20, IconRefreshOutline16 } from '../base/icons.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { AndroidImageViewer } from '../files/AndroidImageViewer.js'
 import { FileCard } from '../files/FileCard.js'
+import { useFileView } from '../files/useFileView.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
 import styles from './MessageFile.module.css'
 
@@ -67,6 +68,7 @@ export const MessageFile = ({
 }) => {
   const t = useTranslate()
   const source = useFileSource(file.id)
+  const { image, link } = useFileView(file.id, file.name)
   const url = source?.url
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const [viewedUrl, setViewedUrl] = useState<string>()
@@ -78,7 +80,7 @@ export const MessageFile = ({
 
   const retry = retryable ? onRetry : null
 
-  if (file.isImage && source !== null) {
+  if ((file.isImage || image) && source !== null) {
     const preview = url ? (
       failedUrl === url ? (
         <span className={styles.failedIcon} role="img" aria-label={file.name}>
@@ -192,14 +194,8 @@ export const MessageFile = ({
     }
 
     // 桌面端仍用新标签打开原件。
-    return url ? (
-      <a
-        className={clsx(styles.image, styles.imageThumb)}
-        href={url}
-        target="_blank"
-        rel="noreferrer"
-        title={file.name}
-      >
+    return link ? (
+      <a className={clsx(styles.image, styles.imageThumb)} {...link} title={file.name}>
         {preview}
       </a>
     ) : (
@@ -215,9 +211,7 @@ export const MessageFile = ({
       status={uploading ? 'uploading' : failed ? 'error' : 'done'}
       error={errorText}
       onRetry={retry ?? undefined}
-      onOpen={
-        !android && url && !upload ? () => window.open(url, '_blank', 'noreferrer') : undefined
-      }
+      link={link}
     />
   )
 }

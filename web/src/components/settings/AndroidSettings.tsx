@@ -5,7 +5,7 @@ import {
   subscribeToAndroidBackPreview,
   useAndroidBackInterception,
 } from '../../app/useAndroidBackInterception.js'
-import { useTranslate, type LinkedMessage, type TranslationKey } from '../../i18n/index.js'
+import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import type { TtsVoice } from '../../services/api/speech.js'
 import {
   BackupError,
@@ -48,6 +48,7 @@ import { createSettingsPageMotion } from './androidSettingsMotion.js'
 import { ProfileIcon } from './ProfileAvatar.js'
 import { ExternalApiSettings } from './ExternalApiSettings.js'
 import { closeSettings, useSettingsDialog } from './settingsDialogState.js'
+import { useImportJob } from './importJobState.js'
 import styles from './AndroidSettings.module.css'
 
 // 版本信息优先取原生包版本（鸿蒙版由 AppScope/app.json5 决定）；上游 Android
@@ -396,11 +397,11 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
   const [popup, setPopup] = useState<Popup | null>(null)
   const [tone, setTone] = useState(ttsVoice)
   const [busy, setBusy] = useState(false)
+  const importJob = useImportJob()
   const [update, setUpdate] = useState<UpdateStatus>({ phase: 'idle' })
   const [updateFallback, setUpdateFallback] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [importMode, setImportMode] = useState<ImportMode>('merge')
-  const [importStatus, setImportStatus] = useState<LinkedMessage | null>(null)
   const [exportSavedName, setExportSavedName] = useState<string | null>(null)
   const [exportProgress, setExportProgress] = useState<{ written: number; total: number } | null>(null)
   const importInput = useRef<HTMLInputElement>(null)
@@ -437,7 +438,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
 
   const labels: Record<Page, string> = {
     root: t('settings'),
-    account: tr('账户与用量', 'Account & usage'),
+    account: tr('账户与资源', 'Account & resources'),
     data: tr('数据管理', 'Data management'),
     export: t('exportAllLabel'),
     font: tr('字体大小', 'Text size'),
@@ -633,7 +634,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
   }
 
   const confirmAction = async () => {
-    if (busy) {
+    if (busy || importJob.running) {
       return
     }
     if (popup === 'logout') {
@@ -644,28 +645,35 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
       }
       return
     }
+    if (popup === 'import' && file) {
+      const selected = file
+      const mode = importMode
+      setPopup(null)
+      setFile(null)
+      importJob.start()
+      void importHistory(
+        selected,
+        (status, progress) => importJob.update(status, progress),
+        mode
+      )
+        .then((result) => importJob.finish(formatImportResult(result)))
+        .catch((error: unknown) =>
+          importJob.finish({
+            key: error instanceof BackupError ? error.key : 'historyImportFailed',
+            type: 'error',
+          })
+        )
+      return
+    }
     setBusy(true)
     try {
-      if (popup === 'import' && file) {
-        setPopup(null)
-        setFile(null)
-        setImportStatus({ key: 'historyImporting' })
-        const result = await importHistory(file, setImportStatus, importMode)
-        setImportStatus(formatImportResult(result))
-      } else if (popup === 'delete') {
+      if (popup === 'delete') {
         await clearHistory()
         showToast({ key: 'historyDeleted' })
         setPopup(null)
       }
-    } catch (error) {
-      if (popup === 'import') {
-        setImportStatus({
-          key: error instanceof BackupError ? error.key : 'historyImportFailed',
-          type: 'error',
-        })
-      } else {
-        showToast({ key: 'historyDeleteFailed', type: 'error' })
-      }
+    } catch {
+      showToast({ key: 'historyDeleteFailed', type: 'error' })
     } finally {
       setBusy(false)
     }
@@ -825,10 +833,12 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
                 label={tr('DeepSeek API 文档', 'DeepSeek API docs')}
                 href="https://api-docs.deepseek.com/zh-cn/"
               />
+              <Row
+                label={tr('账户数据', 'Account data')}
+                value={tr('仅保存在本机', 'This device only')}
+                arrow={false}
+              />
             </Group>
-            <p className={styles.legal}>
-              {t('appName')}
-            </p>
           </>
         ) : null}
         {screen === 'data' ? (
@@ -836,7 +846,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
             <Group label={tr('历史记录', 'History')}>
               <Row
                 label={labels.export}
-                disabled={busy}
+                disabled={busy || importJob.running}
                 onClick={() => {
                   setExportSavedName(null)
                   openPage('export')
@@ -845,7 +855,7 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
               <Row
                 label={t('historyImport')}
                 arrow={false}
-                disabled={busy}
+                disabled={busy || importJob.running}
                 onClick={() => importInput.current?.click()}
               />
               <input
@@ -863,13 +873,35 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
                   }
                 }}
               />
+              {importJob.status ? (
+                <div
+                  className={styles.importStatus}
+                  data-running={importJob.running ? '' : undefined}
+                  data-error={importJob.status.type === 'error' ? '' : undefined}
+                  role={importJob.status.type === 'error' ? 'alert' : 'status'}
+                >
+                  <span>{t(importJob.status.key, importJob.status.params)}</span>
+                  {importJob.running ? (
+                    <span className={styles.importTrack} aria-hidden="true">
+                      <span
+                        style={{
+                          width:
+                            importJob.progress && importJob.progress.total > 0
+                              ? `${Math.min(100, Math.floor((importJob.progress.bytes / importJob.progress.total) * 100))}%`
+                              : '0%',
+                        }}
+                      />
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </Group>
             <Group label={tr('危险操作', 'Danger zone')}>
               <Row
                 label={clear}
                 danger
                 arrow={false}
-                disabled={busy}
+                disabled={busy || importJob.running}
                 onClick={() => setPopup('delete')}
               />
             </Group>
@@ -883,14 +915,6 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
               </a>
               {tr('。', '.')}
             </p>
-            {importStatus ? (
-              <p
-                className={styles.caption}
-                role={importStatus.type === 'error' ? 'alert' : 'status'}
-              >
-                {t(importStatus.key, importStatus.params)}
-              </p>
-            ) : null}
           </>
         ) : null}
         {screen === 'export' ? (

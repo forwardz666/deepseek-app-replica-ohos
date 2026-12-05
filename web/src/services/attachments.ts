@@ -5,6 +5,10 @@ import { ApiError, uploadFile } from './api/client.js'
 import { classifyApiError, getUploadErrorInfo, isRetryableApiError } from './api/errors.js'
 import type { FilePurpose } from './api/types.js'
 import { prepareImageUpload, type UploadedImage } from './imageUpload.js'
+import { isUploadImageOversized, MAX_UPLOAD_IMAGE_EDGE } from '../utils/resizeUploadImage.js'
+import { throwIfAborted } from '../utils/abort.js'
+import { loadFile } from './chat/db.js'
+import type { FileAttachment } from './chat/types.js'
 import { ACCEPT_FILE_EXTS } from './uploadExts.js'
 
 /** 允许上传的扩展名，按扩展名白名单过滤，清单见 uploadExts.ts */
@@ -140,8 +144,14 @@ const sendAttachment = async (
     return { serverId: id }
   }
 
-  let prepared = await prepareImageUpload(file, signal, maxEdge, forceConversion)
-  signal.throwIfAborted()
+  // 上传副本统一限制在服务端可接受的长边内；页面预览和裁剪仍使用原图。
+  let prepared = await prepareImageUpload(
+    file,
+    signal,
+    Math.min(maxEdge ?? MAX_UPLOAD_IMAGE_EDGE, MAX_UPLOAD_IMAGE_EDGE),
+    forceConversion
+  )
+  throwIfAborted(signal)
   if (forceConversion && !prepared.image?.converted) {
     throw new ApiError('protocol', { key: 'uploadParseFailed' })
   }
@@ -157,7 +167,12 @@ const sendAttachment = async (
     ) {
       throw error
     }
-    prepared = await prepareImageUpload(file, signal, maxEdge, true)
+    prepared = await prepareImageUpload(
+      file,
+      signal,
+      Math.min(maxEdge ?? MAX_UPLOAD_IMAGE_EDGE, MAX_UPLOAD_IMAGE_EDGE),
+      true
+    )
     if (!prepared.image?.converted) {
       throw error
     }
@@ -178,7 +193,7 @@ const enqueueUpload = (
   new Promise<AttachmentUpload>((resolve, reject) => {
     queue.push(async () => {
       try {
-        signal.throwIfAborted()
+        throwIfAborted(signal)
         const body = file instanceof File ? file : new File([file], name, { type: file.type })
         resolve(await sendAttachment(apiKey, body, isImage, signal, options))
       } catch (error) {
@@ -262,6 +277,47 @@ export const cancelUpload = (id: string) => {
   setTask(id, null)
 }
 
+/**
+ * 检查旧图片的 file_id。超限返回 null 以触发重新上传；无法读取原件时保留原 ID。
+ * 返回值写入会话后再刷新请求，避免继续复用可能被服务端拒绝的大图。
+ */
+export const checkImageFileIds = async (
+  files: FileAttachment[],
+  signal: AbortSignal
+): Promise<Map<string, string | null>> => {
+  const checked = new Map<string, string | null>()
+  for (const file of files) {
+    if (!file.isImage || !file.serverId || file.imageSizeChecked || checked.has(file.id)) {
+      continue
+    }
+    throwIfAborted(signal)
+    if (file.serverImage) {
+      const oversized = file.serverImage.maxEdge > MAX_UPLOAD_IMAGE_EDGE
+      if (oversized) {
+        const task = useUploads.getState().tasks[file.id]
+        if (task?.status === 'done' && task.serverId === file.serverId) {
+          cancelUpload(file.id)
+        }
+      }
+      checked.set(file.id, oversized ? null : file.serverId)
+      continue
+    }
+    const oversized = await loadFile(file.id)
+      .then((blob) => blob && isUploadImageOversized(blob))
+      .catch(() => undefined)
+    if (oversized === undefined) {
+      continue
+    }
+    throwIfAborted(signal)
+    const task = useUploads.getState().tasks[file.id]
+    if (oversized && task?.status === 'done' && task.serverId === file.serverId) {
+      cancelUpload(file.id)
+    }
+    checked.set(file.id, oversized ? null : file.serverId)
+  }
+  return checked
+}
+
 /** 系统未提供具体类型时可按扩展名识别的图片。 */
 const MIME_BY_EXT: Record<string, string> = {
   png: 'image/png',
@@ -293,6 +349,33 @@ export const isImage = (mimeType: string) => mimeType.startsWith('image/')
 
 export const isAttachmentImage = (file: File) =>
   isImage(resolveMimeType(file)) && !(android && getFileExt(file.name) === 'avif')
+
+const VIEW_MIME_BY_EXT: Record<string, string> = {
+  ...MIME_BY_EXT,
+  apng: 'image/png',
+  jpe: 'image/jpeg',
+  jfif: 'image/jpeg',
+  pjp: 'image/jpeg',
+  pjpeg: 'image/jpeg',
+  bmp: 'image/bmp',
+  dib: 'image/bmp',
+  ico: 'image/x-icon',
+  cur: 'image/x-icon',
+  avif: 'image/avif',
+  avifs: 'image/avif',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  svg: 'image/svg+xml',
+  pdf: 'application/pdf',
+}
+
+/** 展示附件时只按扩展名确定类型；未知类型返回空字符串。 */
+export const getFileViewType = (name: string) => {
+  const ext = getFileExt(name)
+  return Object.hasOwn(VIEW_MIME_BY_EXT, ext) ? VIEW_MIME_BY_EXT[ext] : ''
+}
 
 /** 文件扩展名（大写），用于卡片元信息 */
 export const getExtension = (name: string) => {

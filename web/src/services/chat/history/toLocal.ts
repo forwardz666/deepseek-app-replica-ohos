@@ -16,20 +16,12 @@ import { fail } from './errors.js'
 import type { ChatMessage, FileEntry, Fragment } from './format.js'
 import { sessionFilesDir } from './paths.js'
 import type { ParsedMessage, ParsedSessionFile } from './schema.js'
+import { isWebUrl } from '../../../utils/url.js'
 
 export type LocalSession = {
   session: Session
   /** 本会话目录下应存在的图片：ZIP 条目名 → 文件 ID */
   images: Map<string, string>
-}
-
-/** 链接会渲染成 href，只接受 HTTP / HTTPS。 */
-const isWebUrl = (value: string) => {
-  try {
-    return ['http:', 'https:'].includes(new URL(value).protocol)
-  } catch {
-    return false
-  }
 }
 
 const toFile = (file: FileEntry): FileAttachment => ({
@@ -262,7 +254,7 @@ const buildTree = (file: ParsedSessionFile): Pick<Session, 'messages' | 'rootMes
     (message, index, messages) => !index || messages[index - 1].id <= message.id
   )
     ? file.messages
-    : file.messages.toSorted((a, b) => a.id - b.id)
+    : [...file.messages].sort((a, b) => a.id - b.id)
   const byId = new Map<number, Message>()
   const messages = sorted.map((message) => {
     const { id, parent_id } = message
