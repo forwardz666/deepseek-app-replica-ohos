@@ -1,65 +1,56 @@
 .switch {
   display: flex;
   align-items: center;
-  gap: 7px;
   width: fit-content;
   max-width: 100%;
   margin: 0 0 8px 2px;
 }
 
-.option {
+.single {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  box-sizing: border-box;
+  gap: 7px;
   min-width: 0;
-  max-width: 220px;
-  height: 30px;
-  padding: 0 12px;
+  max-width: min(100%, 340px);
+  height: auto;
+  min-height: 34px;
+  padding: 6px 14px;
+  overflow: hidden;
   border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
   border-radius: 999px;
-  color: var(--dsw-alias-label-secondary);
-  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-button-ghost-active-fill);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.4;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.option:active {
-  background: var(--dsw-alias-button-ghost-active-fill);
+.single:active {
+  filter: brightness(0.94);
 }
 
-.option:disabled {
+.single:disabled {
+  cursor: default;
   opacity: 0.55;
 }
 
-.active {
+.provider {
+  flex: 0 0 auto;
   color: var(--dsw-alias-label-primary);
-  border-color: transparent;
-  background: var(--dsw-alias-button-ghost-active-fill);
-}
-
-.label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 600;
 }
 
 .model {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 400;
-}
-
-.active .model {
-  color: var(--dsw-alias-label-secondary);
-}
-
-.unconfigured {
-  border-style: dashed;
 }

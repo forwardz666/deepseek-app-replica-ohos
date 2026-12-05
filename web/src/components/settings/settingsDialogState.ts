@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import { useSettings } from '../../services/settings.js'
-import { isExternalApiReady } from '../../services/api/chatConfig.js'
+import { resolveCurrentNewChatTarget, useSettings } from '../../services/settings.js'
+import type { ResolvedChatTarget } from '../../services/api/chatConfig.js'
 
 export type SettingsSection = 'general' | 'account' | 'data' | 'externalApi'
 
@@ -16,14 +16,17 @@ export const openSettings = (section: SettingsSection) =>
 export const closeSettings = () => useSettingsDialog.setState({ open: false })
 
 /** 没有 API Key 时打开设置并选中 API Key 所在的「数据管理」，返回是否已有 Key */
-export const ensureApiKey = (deepSeekOnly = false) => {
-  const { apiKey, chatConfig, activeChatBackend } = useSettings.getState()
-  if (!deepSeekOnly && activeChatBackend === 'external') {
-    if (isExternalApiReady(chatConfig)) {
-      return true
+export const ensureApiKey = (deepSeekOnly = false, target?: ResolvedChatTarget) => {
+  const apiKey = useSettings.getState().apiKey
+  if (!deepSeekOnly) {
+    const current = target ?? resolveCurrentNewChatTarget()
+    if (current.providerKind === 'external') {
+      if (current.ready) {
+        return true
+      }
+      openSettings('externalApi')
+      return false
     }
-    openSettings('externalApi')
-    return false
   }
   if (apiKey) {
     return true

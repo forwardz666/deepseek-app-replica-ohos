@@ -286,6 +286,7 @@ export const zh = {
   deactivatedThinkTooltip: '先思考后回答，解决推理问题',
   externalApiThinkingUnsupported: '当前外部接口未声明支持 thinking 参数',
 
+  visionUnsupported: '当前模型不支持图片输入，请先切换支持识图的模型',
   pdfValidating: '正在校验 PDF…',
   pdfParsing: '正在解析 PDF…',
   pdfExtracting: '正在提取 PDF 内容…',
@@ -305,7 +306,7 @@ export const zh = {
   thinkingSwitch: '深度思考',
   advancedConnectionChanged: '外部接口连接不可用',
   advancedAttachmentUnsupported: '无法发送附件：{name}',
-  externalApiSettings: '外部 API',
+  externalApiSettings: 'API 与模型',
   deactivatedSearchTooltip: '按需搜索网页',
   search: '智能搜索',
   uploadFile: '上传文件',

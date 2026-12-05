@@ -3,7 +3,7 @@ import { android } from './android.js'
 import { useAndroidBackInterception } from './useAndroidBackInterception.js'
 import { useTranslate } from '../i18n/index.js'
 import { useSettings } from '../services/settings.js'
-import { isExternalApiReady } from '../services/api/chatConfig.js'
+import { hasReadyExternalTarget } from '../services/api/chatConfig.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
 import {
   bindChatPersistence,
@@ -99,11 +99,10 @@ const ChatContent = memo(function ChatContent({
 export const App = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
-  // 只要任一聊天后端可用就进入主界面；具体发送时再按当前后端校验 Key。
-  // 不能按 activeChatBackend 决定是否锁死在首次引导，否则从外部会话切到旧的
-  // DeepSeek 会话时，没有 DS Key 的用户会被直接卸载回引导页。
+  // 只要任一聊天目标可用就进入主界面；具体发送时再按当前目标校验 Key。
+  // 不能只看 DeepSeek Key，否则只有外部接口的用户会被锁在首次引导页。
   const configured = useSettings((state) =>
-    Boolean(state.apiKey || isExternalApiReady(state.chatConfig))
+    Boolean(state.apiKey || hasReadyExternalTarget(state.chatCatalog))
   )
   const needsApiKey = Boolean(android && !configured)
   const drawerOpen = useMobileSider((state) => state.open)

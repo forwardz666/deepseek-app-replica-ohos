@@ -4,8 +4,16 @@ import { BusinessError } from '@kit.BasicServicesKit'
 import { BridgeHost } from './BridgeHost'
 import { StorageService } from './StorageService'
 
-interface StoredChatConfig {
+interface StoredProvider {
+  id?: string
+  endpoint?: string
   apiKey?: string
+}
+
+interface StoredChatConfig {
+  version?: number
+  apiKey?: string
+  providers?: StoredProvider[]
 }
 
 interface HeaderInfo {
@@ -74,13 +82,37 @@ export class ChatProxyService {
     this.storage = storage
   }
 
-  private configApiKey(): string {
+  private configApiKey(providerId?: string, endpoint?: string): string {
     try {
       const raw = this.storage.readChatConfig()
       if (raw === null) {
         return ''
       }
       const config = JSON.parse(raw) as StoredChatConfig
+      // v1.0.52 起保存的是 Provider/Model 目录；API Key 在 provider 级别。
+      if (Array.isArray(config.providers)) {
+        let selected: StoredProvider | undefined = undefined
+        for (const provider of config.providers) {
+          if (providerId !== undefined && providerId !== '' && provider.id === providerId) {
+            selected = provider
+            break
+          }
+          if (
+            selected === undefined &&
+            endpoint !== undefined &&
+            provider.endpoint === endpoint
+          ) {
+            selected = provider
+          }
+        }
+        if (selected === undefined && config.providers.length > 0) {
+          selected = config.providers[0]
+        }
+        return selected !== undefined && typeof selected.apiKey === 'string'
+          ? selected.apiKey
+          : ''
+      }
+      // v1.0.51 及更早的单模型配置。
       return typeof config.apiKey === 'string' ? config.apiKey : ''
     } catch (err) {
       console.error(`read external api key failed: ${JSON.stringify(err)}`)
@@ -174,11 +206,11 @@ export class ChatProxyService {
     this.cleanup(entry)
   }
 
-  begin(endpoint: string, format: string, body: string): string | null {
+  begin(endpoint: string, format: string, body: string, providerId?: string): string | null {
     if (!/^https?:\/\//i.test(endpoint) || body.trim() === '') {
       return null
     }
-    const apiKey = this.configApiKey()
+    const apiKey = this.configApiKey(providerId, endpoint)
     const request = http.createHttp()
     const id = `chat-${Date.now()}-${++this.sequence}`
     const entry = new PendingChat(id, request)

@@ -10,12 +10,13 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
+import { setSearch, setThinking, useSettings } from '../../services/settings.js'
 import {
-  setActiveChatBackend,
-  setSearch,
-  setThinking,
-  useSettings,
-} from '../../services/settings.js'
+  DEEPSEEK_DEFAULT_TARGET,
+  resolveChatTarget,
+  resolveMessageTarget,
+  resolveNewChatTarget,
+} from '../../services/api/chatConfig.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -36,7 +37,7 @@ import { Tooltip } from '../base/Tooltip.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
-import { ACCEPT, useUploads } from '../../services/attachments.js'
+import { ACCEPT, isAttachmentImage, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
@@ -62,13 +63,31 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const t = useTranslate()
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments } = draft
-  const activeChatBackend = useSettings((state) => state.activeChatBackend)
-  const externalConfig = useSettings((state) => state.chatConfig)
+  const catalog = useSettings((state) => state.chatCatalog)
+  const defaultTargetMode = useSettings((state) => state.defaultTargetMode)
+  const fixedTarget = useSettings((state) => state.fixedTarget)
+  const lastUsedTarget = useSettings((state) => state.lastUsedTarget)
+  const draftTarget = useSettings((state) => state.draftTarget)
   const sessionProvider = useChatStore((state) =>
     sessionId ? state.sessionCache[sessionId]?.providerId : undefined
   )
-  const customEndpoint =
-    (sessionId === null ? activeChatBackend : (sessionProvider ?? 'deepseek')) === 'external'
+  const sessionModel = useChatStore((state) =>
+    sessionId ? state.sessionCache[sessionId]?.modelId : undefined
+  )
+  const currentTarget =
+    sessionId === null
+      ? resolveNewChatTarget(
+          catalog,
+          defaultTargetMode,
+          fixedTarget,
+          lastUsedTarget,
+          draftTarget
+        )
+      : ((sessionProvider
+          ? resolveMessageTarget(catalog, sessionProvider, sessionModel, undefined)
+          : resolveChatTarget(catalog, DEEPSEEK_DEFAULT_TARGET)) ??
+        resolveChatTarget(catalog, DEEPSEEK_DEFAULT_TARGET)!)
+  const customEndpoint = currentTarget.providerKind === 'external'
   const apiKey = useSettings((state) => state.apiKey)
   const uploadKey = customEndpoint ? null : apiKey
   const setText = (value: string) => setDraftText(sessionId, value)
@@ -90,7 +109,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   const search = useSettings((state) => state.search)
-  const thinkingAvailable = !customEndpoint || externalConfig.supportsThinking
+  const thinkingAvailable = currentTarget.capabilities.thinking
   const effectiveThinking = thinkingAvailable ? thinking : false
   // 外部接口没有内置搜索；配置了 DeepSeek Key 时，由 App 调用 DS Search API。
   const searchAvailable = !customEndpoint || Boolean(apiKey)
@@ -104,15 +123,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const preview = attachments.find((item) => item.id === previewId)
   const [typing, setTyping] = useState(false)
   const sendSpoken = useRef(false)
-
-  // 让全局「当前后端」跟随正在查看的会话，确保 ensureApiKey、设置页和请求层看到同一个选择。
-  useEffect(() => {
-    const next =
-      sessionId === null ? activeChatBackend : (sessionProvider ?? 'deepseek')
-    if (next !== activeChatBackend) {
-      setActiveChatBackend(next)
-    }
-  }, [activeChatBackend, sessionId, sessionProvider])
 
   useEffect(() => {
     if (!uploadKey) {
@@ -176,7 +186,15 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   }, [customEndpoint, t])
 
   const acceptFiles = (files: File[], recentPhotoId?: string) => {
-    if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
+    if (
+      files.length === 0 ||
+      useChatStore.getState().importingHistory ||
+      !ensureApiKey(false, currentTarget)
+    ) {
+      return
+    }
+    if (!currentTarget.capabilities.vision && files.some(isAttachmentImage)) {
+      showToast(t('visionUnsupported'))
       return
     }
     const error = addDraftFiles(sessionId, files, uploadKey, recentPhotoId)
@@ -211,7 +229,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     setText(current.slice(0, start) + transcript + current.slice(end))
     if (sendSpoken.current) {
       sendSpoken.current = false
-      if (!useChatStore.getState().importingHistory && ensureApiKey()) {
+      if (!useChatStore.getState().importingHistory && ensureApiKey(false, currentTarget)) {
         stopReadAloud()
         sendMessage(sessionId)
       }
@@ -370,8 +388,12 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     ) {
       return
     }
+    if (!currentTarget.capabilities.vision && attachments.some((item) => item.isImage)) {
+      showToast(t('visionUnsupported'))
+      return
+    }
     // 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的草稿。
-    if (!ensureApiKey() || !sendMessage(sessionId)) {
+    if (!ensureApiKey(false, currentTarget) || !sendMessage(sessionId)) {
       return
     }
     setShowAttachments(false)
@@ -651,7 +673,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
                   icon={<IconPaperclipOutline16 />}
                   tooltip={t('uploadFile')}
                   disabled={importingHistory}
-                  onClick={() => ensureApiKey() && fileInputRef.current?.click()}
+                  onClick={() => ensureApiKey(false, currentTarget) && fileInputRef.current?.click()}
                 />
                 <input
                   ref={fileInputRef}

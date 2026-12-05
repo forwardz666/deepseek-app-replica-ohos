@@ -350,7 +350,12 @@ const openAndroidChat = (
   }
   window.addEventListener('android-custom-chat', onChunk)
   signal.addEventListener('abort', onAbort, { once: true })
-  id = device.beginChatRequest(config.endpoint, config.format, body)
+  id = device.beginChatRequest(
+    config.endpoint,
+    config.format,
+    body,
+    config.providerId ?? ''
+  )
   if (!id) {
     fail(new ApiError('protocol', { key: 'advancedConnectionChanged' }))
   }

@@ -1,10 +1,16 @@
 import { create } from 'zustand'
 import { android } from '../app/android.js'
 import {
-  DEFAULT_CHAT_CONFIG,
-  isExternalApiReady,
-  readChatConfig,
-  type ChatConfig,
+  availableChatTargets,
+  DEFAULT_CHAT_CATALOG,
+  DEEPSEEK_DEFAULT_TARGET,
+  normalizeChatCatalog,
+  readChatCatalog,
+  resolveChatTarget,
+  resolveNewChatTarget,
+  type ChatCatalog,
+  type ChatTarget,
+  type ResolvedChatTarget,
 } from './api/chatConfig.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
@@ -18,8 +24,8 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 /** 语音识别方式：官方 API 转写，或系统本地离线识别（免费，不上传音频） */
 export type AsrMode = 'api' | 'local'
 
-/** 当前聊天后端：DeepSeek 官方，或用户配置的外部兼容接口。 */
-export type ChatBackend = 'deepseek' | 'external'
+/** 新会话默认目标：固定目标，或继承最后一次手动选择。 */
+export type DefaultTargetMode = 'fixed' | 'last-used'
 
 type AccountProfile = {
   username: string
@@ -29,8 +35,12 @@ type AccountProfile = {
 /** 本机设置，Android 上的 API Key 和账号资料交给原生层存储。 */
 type Settings = {
   apiKey: string | null
-  chatConfig: ChatConfig
-  activeChatBackend: ChatBackend
+  chatCatalog: ChatCatalog
+  lastUsedTarget: ChatTarget
+  fixedTarget: ChatTarget
+  defaultTargetMode: DefaultTargetMode
+  /** 当前尚未发送的新会话临时选择；为空时按默认模式解析。 */
+  draftTarget: ChatTarget | null
   accountProfile: AccountProfile
   locale: Locale
   localePreference: LocalePreference
@@ -50,7 +60,10 @@ type Settings = {
 const KEYS = {
   apiKey: 'chat-demo:api-key',
   chatConfig: 'replica:chat-config',
-  activeChatBackend: 'replica:active-chat-backend',
+  legacyActiveChatBackend: 'replica:active-chat-backend',
+  lastUsedTarget: 'replica:last-used-target',
+  fixedTarget: 'replica:fixed-target',
+  defaultTargetMode: 'replica:default-target-mode',
   accountProfile: 'replica:account-profile',
   locale: 'chat-demo:locale',
   location: 'chat-demo:location',
@@ -170,20 +183,70 @@ const initialTtsVoice = (): TtsVoice => {
 /** 未保存过时用**本地离线识别**：免费、不上传音频，与 TTS 默认保持一致 */
 const initialAsrMode = (): AsrMode => (read(KEYS.asrMode) === 'api' ? 'api' : 'local')
 
-const initialChatConfig = (): ChatConfig =>
-  readChatConfig(android ? (android.readChatConfig?.() ?? null) : read(KEYS.chatConfig))
+const initialChatCatalog = (): ChatCatalog =>
+  readChatCatalog(android ? (android.readChatConfig?.() ?? null) : read(KEYS.chatConfig))
 
-const initialChatConfigValue = initialChatConfig()
+const initialChatCatalogValue = initialChatCatalog()
 
-const initialChatBackend = (config: ChatConfig): ChatBackend =>
-  read(KEYS.activeChatBackend) === 'external' && isExternalApiReady(config)
-    ? 'external'
-    : 'deepseek'
+const readStoredTarget = (key: string): ChatTarget | null => {
+  try {
+    const value = JSON.parse(read(key) ?? 'null') as Partial<ChatTarget> | null
+    if (typeof value?.providerId === 'string' && typeof value?.modelId === 'string') {
+      return { providerId: value.providerId, modelId: value.modelId }
+    }
+  } catch {
+    // 无效目标按未保存处理。
+  }
+  return null
+}
+
+const fallbackTarget = (catalog: ChatCatalog): ChatTarget =>
+  availableChatTargets(catalog)[0]?.target ?? { ...DEEPSEEK_DEFAULT_TARGET }
+
+const readyTargetOrFallback = (catalog: ChatCatalog, target?: ChatTarget | null): ChatTarget => {
+  if (!target) {
+    return fallbackTarget(catalog)
+  }
+  const resolved = resolveChatTarget(catalog, target)
+  return resolved?.ready ? resolved.target : fallbackTarget(catalog)
+}
+
+const firstLegacyExternalTarget = (catalog: ChatCatalog): ChatTarget | null => {
+  const model = catalog.models.find((item) => item.enabled)
+  if (!model) {
+    return null
+  }
+  return { providerId: model.providerId, modelId: model.id }
+}
+
+const initialLastUsedTargetValue = (): ChatTarget => {
+  const saved = readStoredTarget(KEYS.lastUsedTarget)
+  if (saved) {
+    return readyTargetOrFallback(initialChatCatalogValue, saved)
+  }
+  if (read(KEYS.legacyActiveChatBackend) === 'external') {
+    return readyTargetOrFallback(initialChatCatalogValue, firstLegacyExternalTarget(initialChatCatalogValue))
+  }
+  return fallbackTarget(initialChatCatalogValue)
+}
+
+const initialFixedTargetValue = (): ChatTarget =>
+  readyTargetOrFallback(initialChatCatalogValue, readStoredTarget(KEYS.fixedTarget))
+
+const initialDefaultTargetMode = (): DefaultTargetMode =>
+  read(KEYS.defaultTargetMode) === 'fixed' ? 'fixed' : 'last-used'
+
+const initialLastUsedTarget = initialLastUsedTargetValue()
+const initialFixedTarget = initialFixedTargetValue()
+const initialDefaultTargetModeValue = initialDefaultTargetMode()
 
 export const useSettings = create<Settings>(() => ({
   apiKey: android ? android.readApiKey() : read(KEYS.apiKey),
-  chatConfig: initialChatConfigValue,
-  activeChatBackend: initialChatBackend(initialChatConfigValue),
+  chatCatalog: initialChatCatalogValue,
+  lastUsedTarget: initialLastUsedTarget,
+  fixedTarget: initialFixedTarget,
+  defaultTargetMode: initialDefaultTargetModeValue,
+  draftTarget: null,
   accountProfile: initialAccountProfile(),
   locale: resolveLocale(initialLocalePreference()),
   localePreference: initialLocalePreference(),
@@ -267,25 +330,65 @@ export const setApiKey = (apiKey: string | null) => {
   return true
 }
 
-export const setChatConfig = (chatConfig: ChatConfig | null) => {
-  const next = chatConfig ?? DEFAULT_CHAT_CONFIG
-  const configured = Boolean(next.name || next.model || next.endpoint || next.apiKey)
-  const value = configured ? JSON.stringify(next) : null
+const writeStoredTarget = (key: string, target: ChatTarget) => {
+  write(key, JSON.stringify(target))
+}
+
+export const setChatCatalog = (chatCatalog: ChatCatalog | null) => {
+  const next = chatCatalog ? normalizeChatCatalog(chatCatalog) : DEFAULT_CHAT_CATALOG
+  // 即使外部服务商为空，也要保存 DeepSeek 模型的启用状态。
+  const value = chatCatalog ? JSON.stringify(next) : null
   const persisted = android ? android.writeChatConfig(value) : write(KEYS.chatConfig, value)
   if (persisted) {
+    const state = useSettings.getState()
+    const lastUsedTarget = readyTargetOrFallback(next, state.lastUsedTarget)
+    const fixedTarget = readyTargetOrFallback(next, state.fixedTarget)
     useSettings.setState({
-      chatConfig: configured ? next : DEFAULT_CHAT_CONFIG,
-      ...(configured || useSettings.getState().activeChatBackend === 'deepseek'
-        ? {}
-        : { activeChatBackend: 'deepseek' as const }),
+      chatCatalog: next,
+      lastUsedTarget,
+      fixedTarget,
+      draftTarget: state.draftTarget
+        ? readyTargetOrFallback(next, state.draftTarget)
+        : null,
     })
   }
   return persisted
 }
 
-export const setActiveChatBackend = (activeChatBackend: ChatBackend) => {
-  write(KEYS.activeChatBackend, activeChatBackend)
-  useSettings.setState({ activeChatBackend })
+export const setLastUsedTarget = (target: ChatTarget) => {
+  const next = readyTargetOrFallback(useSettings.getState().chatCatalog, target)
+  writeStoredTarget(KEYS.lastUsedTarget, next)
+  useSettings.setState({ lastUsedTarget: next })
+}
+
+export const setFixedTarget = (target: ChatTarget) => {
+  const next = readyTargetOrFallback(useSettings.getState().chatCatalog, target)
+  writeStoredTarget(KEYS.fixedTarget, next)
+  useSettings.setState({ fixedTarget: next, draftTarget: null })
+}
+
+export const setDefaultTargetMode = (defaultTargetMode: DefaultTargetMode) => {
+  write(KEYS.defaultTargetMode, defaultTargetMode)
+  useSettings.setState({ defaultTargetMode, draftTarget: null })
+}
+
+export const setDraftTarget = (target: ChatTarget | null) => {
+  const catalog = useSettings.getState().chatCatalog
+  useSettings.setState({
+    draftTarget: target ? readyTargetOrFallback(catalog, target) : null,
+  })
+}
+
+/** 当前新建对话应使用的目标，按 draft → 固定/最后使用 → DeepSeek 回落。 */
+export const resolveCurrentNewChatTarget = (): ResolvedChatTarget => {
+  const state = useSettings.getState()
+  return resolveNewChatTarget(
+    state.chatCatalog,
+    state.defaultTargetMode,
+    state.fixedTarget,
+    state.lastUsedTarget,
+    state.draftTarget
+  )
 }
 
 export const setThinking = (thinking: boolean) => {

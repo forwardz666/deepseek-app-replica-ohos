@@ -35,6 +35,11 @@ export type SessionFile = {
   updated_at: Iso8601Utc
   /** 消息树，分支靠 parent_id */
   messages: ChatMessage[]
+  /** Replica 扩展：外部 Provider/模型身份；官方客户端会忽略这些字段。 */
+  replica_provider_id?: string
+  replica_model_id?: string
+  replica_provider_name?: string
+  replica_model_name?: string
 }
 
 export type ChatRole = 'USER' | 'ASSISTANT'
@@ -62,6 +67,13 @@ export type ChatMessage = {
   inserted_at: Iso8601Utc
   /** 按发生顺序排列 */
   fragments: Fragment[]
+  /** Replica 扩展：该消息实际使用的 Provider/模型快照。 */
+  replica_provider_id?: string
+  replica_provider_kind?: 'deepseek' | 'external'
+  replica_provider_name?: string
+  replica_model_id?: string
+  replica_model_name?: string
+  replica_api_model?: string
 }
 
 /** 用户的提问 */

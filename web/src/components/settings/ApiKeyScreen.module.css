@@ -21,6 +21,11 @@
 .whale {
   width: 52px;
   justify-self: center;
+  filter: brightness(0);
+}
+
+:global(body.dark) .whale {
+  filter: brightness(0) invert(1);
 }
 
 .form h1 {

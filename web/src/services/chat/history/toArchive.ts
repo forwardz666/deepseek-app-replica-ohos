@@ -249,8 +249,19 @@ export const toSessionFile = (
       parent_id: message.parentId ? (ids.get(message.parentId) ?? null) : null,
     }
     const reply = message.role === 'assistant' ? message : firstReply.get(message.id)
+    const identity = reply
+      ? {
+          ...(reply.providerId ? { replica_provider_id: reply.providerId } : {}),
+          ...(reply.providerKind ? { replica_provider_kind: reply.providerKind } : {}),
+          ...(reply.providerName ? { replica_provider_name: reply.providerName } : {}),
+          ...(reply.modelId ? { replica_model_id: reply.modelId } : {}),
+          ...(reply.modelName ? { replica_model_name: reply.modelName } : {}),
+          ...(reply.model ? { replica_api_model: reply.model } : {}),
+        }
+      : {}
     return {
       ...tree,
+      ...identity,
       role: message.role === 'user' ? 'USER' : 'ASSISTANT',
       status: message.role === 'user' ? 'FINISHED' : replyStatus(message),
       thinking_enabled: reply?.thinking ?? false,
@@ -262,6 +273,9 @@ export const toSessionFile = (
     }
   })
   const current = getVisibleMessages(session).at(-1)
+  const lastIdentity = [...ordered]
+    .reverse()
+    .find((message): message is AssistantMessage => message.role === 'assistant' && Boolean(message.providerId))
   return {
     id: session.id,
     title: session.title || null,
@@ -271,6 +285,10 @@ export const toSessionFile = (
     inserted_at: iso(session.createdAt),
     updated_at: iso(session.updatedAt),
     messages,
+    ...(session.providerId ? { replica_provider_id: session.providerId } : {}),
+    ...(session.modelId ? { replica_model_id: session.modelId } : {}),
+    ...(lastIdentity?.providerName ? { replica_provider_name: lastIdentity.providerName } : {}),
+    ...(lastIdentity?.modelName ? { replica_model_name: lastIdentity.modelName } : {}),
   }
 }
 

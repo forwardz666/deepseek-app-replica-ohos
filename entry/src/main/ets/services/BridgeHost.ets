@@ -15,6 +15,9 @@ import { i18n } from '@kit.LocalizationKit'
  */
 export type GallerySaveUiHandler = (title: string, path: string) => boolean
 
+/** Web 请求打开 ArkUI 原生模型选择面板；payload 为 JSON 字符串。 */
+export type ChatTargetMenuUiHandler = (payload: string) => boolean
+
 /**
  * 桥接层共享宿主：控件引用、上下文、以及各 service 都会用到的公共能力。
  *
@@ -31,6 +34,8 @@ export class BridgeHost {
   private uiContext: UIContext | null = null
   /** 由 Index 注入：需要用户点安全控件授权时调用的面板 */
   private gallerySaveUi: GallerySaveUiHandler | null = null
+  /** 由 Index 注入：原生 Provider/Model 选择面板 */
+  private chatTargetMenuUi: ChatTargetMenuUiHandler | null = null
 
   constructor(controller: webview.WebviewController, context: common.UIAbilityContext) {
     this.controller = controller
@@ -43,6 +48,24 @@ export class BridgeHost {
 
   attachGallerySaveUi(handler: GallerySaveUiHandler): void {
     this.gallerySaveUi = handler
+  }
+
+  attachChatTargetMenuUi(handler: ChatTargetMenuUiHandler): void {
+    this.chatTargetMenuUi = handler
+  }
+
+  /** 请求 Index 显示原生模型选择面板；返回 false 时 Web 会退回循环切换。 */
+  requestChatTargetMenu(payload: string): boolean {
+    const ui = this.chatTargetMenuUi
+    if (ui === null) {
+      return false
+    }
+    try {
+      return ui(payload)
+    } catch (err) {
+      console.error(`requestChatTargetMenu failed: ${JSON.stringify(err)}`)
+      return false
+    }
   }
 
   /**

@@ -27,6 +27,16 @@ const string: Read<string> = (value) => (typeof value === 'string' ? value : inv
 
 const boolean: Read<boolean> = (value) => (typeof value === 'boolean' ? value : invalid())
 
+const optionalString = (value: unknown): string | undefined =>
+  value === undefined ? undefined : string(value)
+
+const optionalProviderKind = (value: unknown): 'deepseek' | 'external' | undefined =>
+  value === undefined
+    ? undefined
+    : value === 'deepseek' || value === 'external'
+      ? value
+      : invalid()
+
 const number: Read<number> = (value) =>
   typeof value === 'number' && Number.isFinite(value) ? value : invalid()
 
@@ -233,6 +243,12 @@ const message: Read<ParsedMessage> = (value) => {
     accumulated_token_usage: count(item.accumulated_token_usage),
     createdAt: timestamp(item.inserted_at),
     fragments: list(fragment)(item.fragments).filter((item): item is Fragment => item !== null),
+    replica_provider_id: optionalString(item.replica_provider_id),
+    replica_provider_kind: optionalProviderKind(item.replica_provider_kind),
+    replica_provider_name: optionalString(item.replica_provider_name),
+    replica_model_id: optionalString(item.replica_model_id),
+    replica_model_name: optionalString(item.replica_model_name),
+    replica_api_model: optionalString(item.replica_api_model),
   }
 }
 
@@ -275,5 +291,9 @@ export const readSessionFile: Read<ParsedSessionFile> = (value) => {
     createdAt: timestamp(item.inserted_at),
     updatedAt: timestamp(item.updated_at),
     messages: list(message)(item.messages),
+    replica_provider_id: optionalString(item.replica_provider_id),
+    replica_model_id: optionalString(item.replica_model_id),
+    replica_provider_name: optionalString(item.replica_provider_name),
+    replica_model_name: optionalString(item.replica_model_name),
   }
 }

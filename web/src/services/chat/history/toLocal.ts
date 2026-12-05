@@ -233,7 +233,12 @@ const toAssistant = (message: ParsedMessage): AssistantMessage => {
     id,
     role: 'assistant',
     createdAt: message.createdAt,
-    model: null,
+    providerId: message.replica_provider_id,
+    providerKind: message.replica_provider_kind,
+    providerName: message.replica_provider_name,
+    modelId: message.replica_model_id,
+    model: message.replica_api_model ?? null,
+    modelName: message.replica_model_name,
     thinking: message.thinking_enabled,
     search: message.search_enabled,
     prefix: false,
@@ -293,13 +298,26 @@ const buildTree = (file: ParsedSessionFile): Pick<Session, 'messages' | 'rootMes
 
 /** 转换单个会话，并列出本会话目录下需要从 ZIP 读取的图片。 */
 export const toLocalSession = (file: ParsedSessionFile): LocalSession => {
+  const tree = buildTree(file)
+  const lastIdentity = [...tree.messages]
+    .reverse()
+    .find(
+      (message): message is AssistantMessage =>
+        message.role === 'assistant' && Boolean(message.providerId)
+    )
   const session: Session = {
     id: file.id,
     // 空标题按「新对话」显示，导出时还原为 null。
     title: file.title ?? '',
     createdAt: file.createdAt,
     updatedAt: file.updatedAt,
-    ...buildTree(file),
+    ...tree,
+    ...(file.replica_provider_id || lastIdentity?.providerId
+      ? { providerId: file.replica_provider_id ?? lastIdentity?.providerId }
+      : {}),
+    ...(file.replica_model_id || lastIdentity?.modelId
+      ? { modelId: file.replica_model_id ?? lastIdentity?.modelId }
+      : {}),
   }
   const images = new Map<string, string>()
   for (const message of file.messages) {

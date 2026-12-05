@@ -24,8 +24,15 @@ type AndroidBridge = {
   writeApiKey: (value: string | null) => boolean
   readChatConfig: () => string | null
   writeChatConfig: (value: string | null) => boolean
-  beginChatRequest: (endpoint: string, format: string, body: string) => string | null
+  beginChatRequest: (
+    endpoint: string,
+    format: string,
+    body: string,
+    providerId?: string
+  ) => string | null
   cancelChatRequest: (id: string) => void
+  /** 打开 ArkUI 原生模型选择面板；items 为 JSON 字符串。 */
+  showChatTargetMenu?: (payload: string) => boolean
   /** GET /models 连接测试，结果经 android-external-api-test 异步回传 */
   testExternalApi?: (url: string, apiKey: string) => string
   readAccountProfile: () => string | null

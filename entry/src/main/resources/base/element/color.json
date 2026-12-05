@@ -1,9 +1,28 @@
 {
   "color": [
-    { "name": "start_window_background", "value": "#FFFFFF" },
-    { "name": "panel_background", "value": "#FFFFFF" },
-    { "name": "panel_text_primary", "value": "#1A1A1A" },
-    { "name": "panel_text_secondary", "value": "#8A8A8A" },
-    { "name": "panel_mask", "value": "#66000000" }
+    {
+      "name": "start_window_background",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "panel_background",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "panel_text_primary",
+      "value": "#1A1A1A"
+    },
+    {
+      "name": "panel_text_secondary",
+      "value": "#8A8A8A"
+    },
+    {
+      "name": "panel_mask",
+      "value": "#66000000"
+    },
+    {
+      "name": "panel_item_selected",
+      "value": "#E8EEFF"
+    }
   ]
 }

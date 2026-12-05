@@ -35,7 +35,7 @@ export class ImageSaveService {
   private static readonly IMAGE_NAME_EXTS: string[] =
     ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif', 'avif']
   // PC（2in1）无系统图库入口，沿用写入下载目录
-  private static readonly IMAGE_PC_SUBDIR: string = 'DeepSeek Replica/Images'
+  private static readonly IMAGE_PC_SUBDIR: string = 'DeepSeek Re/Images'
 
   private extForMime(type: string): string {
     if (type === 'image/png') {
@@ -253,7 +253,7 @@ export class ImageSaveService {
   }
 
   /**
-   * PC 专用：写入 下载/DeepSeek Replica/Images。
+   * PC 专用：写入 下载/DeepSeek Re/Images。
    * 仅在图库三条通道都不可用时作为 2in1 的最后退路，确保用户一定能找到文件。
    */
   private saveToDownloadForPc(title: string, path: string): void {
@@ -273,7 +273,7 @@ export class ImageSaveService {
     }
     try {
       fs.copyFileSync(path, `${target}/${title}`)
-      this.host.toast('已保存到「下载/DeepSeek Replica/Images」', 'Saved to Downloads')
+      this.host.toast('已保存到「下载/DeepSeek Re/Images」', 'Saved to Downloads')
       this.host.dispatchEvent('android-image-saved', 'ok')
       this.removeTempImage(path)
     } catch (err) {

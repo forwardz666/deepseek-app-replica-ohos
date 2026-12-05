@@ -61,7 +61,8 @@ export const prepareCustomAttachments = async (
   history: Message[],
   question: UserMessage,
   loadFile: (id: string) => Promise<Blob | undefined>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  supportsVision = true
 ) => {
   const inline = new Map<string, CustomAttachment[]>()
   for (const user of [...getContextRounds(history).map(([user]) => user), question]) {
@@ -71,6 +72,10 @@ export const prepareCustomAttachments = async (
       // PDF 由 streamReply 的 DeepSeek 文档解析 + 证据提取流程处理，
       // 不能再走 Base64 document / 本地纯文本读取；其他格式保持原逻辑。
       if (getFileExt(file.name) === 'pdf') {
+        continue
+      }
+      // 不支持识图的历史模型不能收到图片附件，避免切换模型后用旧图请求失败。
+      if (file.isImage && !supportsVision) {
         continue
       }
       const blob = await loadFile(file.id)

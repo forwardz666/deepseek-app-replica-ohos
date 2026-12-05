@@ -1,7 +1,7 @@
 import { webview } from '@kit.ArkWeb'
 import { bundleManager, common } from '@kit.AbilityKit'
 import { UIContext } from '@kit.ArkUI'
-import { BridgeHost, GallerySaveUiHandler } from '../services/BridgeHost'
+import { BridgeHost, ChatTargetMenuUiHandler, GallerySaveUiHandler } from '../services/BridgeHost'
 import { ChatProxyService } from '../services/ChatProxyService'
 import { StorageService } from '../services/StorageService'
 import { HistoryExportService } from '../services/HistoryExportService'
@@ -46,6 +46,18 @@ export class DeepSeekBridge extends BridgeHost {
   /** 由 Index 注入：图片保存需要用户点安全控件时调用的面板 */
   attachGallerySaveUi(handler: GallerySaveUiHandler): void {
     super.attachGallerySaveUi(handler)
+  }
+
+  attachChatTargetMenuUi(handler: ChatTargetMenuUiHandler): void {
+    super.attachChatTargetMenuUi(handler)
+  }
+
+  showChatTargetMenu(payload: string): boolean {
+    return this.requestChatTargetMenu(payload)
+  }
+
+  notifyChatTargetSelected(detailJson: string): void {
+    this.dispatchJsonEvent('android-chat-target-selected', detailJson)
   }
 
   /** 由系统返回（返回键/侧滑）触发；Web 层 App.tsx 的 onBack 负责关闭最上层界面 */
@@ -118,8 +130,13 @@ export class DeepSeekBridge extends BridgeHost {
 
   // ===== 自定义接口 SSE 转发（原生流式请求，避开 WebView CORS） =====
 
-  beginChatRequest(endpoint: string, format: string, body: string): string | null {
-    return this.chatProxy.begin(endpoint, format, body)
+  beginChatRequest(
+    endpoint: string,
+    format: string,
+    body: string,
+    providerId?: string
+  ): string | null {
+    return this.chatProxy.begin(endpoint, format, body, providerId)
   }
 
   cancelChatRequest(id: string): void {

@@ -41,6 +41,7 @@ import {
   type SelectMessageVersion,
 } from './BranchSwitcher.js'
 import styles from './AssistantMessage.module.css'
+import { isDeepSeekProvider } from '../../services/api/chatConfig.js'
 
 const TOP_UP_URL = 'https://platform.deepseek.com/top_up'
 
@@ -62,7 +63,9 @@ export const AssistantMessage = memo(function AssistantMessage({
   onSelectVersion: SelectMessageVersion
 }) {
   const t = useTranslate()
-  const customEndpoint = message.providerId === 'external'
+  const customEndpoint = message.providerKind
+    ? message.providerKind === 'external'
+    : !isDeepSeekProvider(message.providerId)
   const canReadAloud = useSettings(
     (state) => Boolean(state.apiKey) || state.ttsVoice === 'local'
   )
@@ -418,8 +421,12 @@ export const AssistantMessage = memo(function AssistantMessage({
       ) : null}
       {streaming ? null : (
         <div className={styles.bottom}>
-          {message.providerId === 'external' && message.model ? (
-            <span className={styles.modelTag}>{message.model}</span>
+          {!isDeepSeekProvider(message.providerId) && (message.providerName || message.modelName || message.model) ? (
+            <span className={styles.modelTag}>
+              {message.providerName && message.modelName
+                ? `${message.providerName} ${message.modelName}`
+                : message.model}
+            </span>
           ) : null}
           <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
           <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>

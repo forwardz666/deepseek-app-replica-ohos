@@ -16,6 +16,19 @@ import { DeepSeekBridge } from '../bridge/DeepSeekBridge'
 // TODO 阶段 1：日志确认 origin 语义后按 Android 版 CSP（MainActivity.java:238-240）恢复。
 const RAW_PREFIX = 'resource://rawfile/'
 
+interface ChatTargetMenuItem {
+  providerId: string
+  modelId: string
+  providerName: string
+  modelName: string
+  selected: boolean
+}
+
+interface ChatTargetMenuPayload {
+  requestId: string
+  items: ChatTargetMenuItem[]
+}
+
 // accept 以扩展名形式给出时的图片后缀白名单（判断是否走相册）
 const IMAGE_EXTS: string[] = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif', 'avif']
 
@@ -84,7 +97,7 @@ const BRIDGE_METHODS: string[] = [
   'statusInset', 'buttonNavigationInset', 'systemFontScale',
   'openAppPermissions', 'getMusicVolume', 'openSourcePage',
   'readApiKey', 'writeApiKey', 'readChatConfig', 'writeChatConfig',
-  'beginChatRequest', 'cancelChatRequest', 'testExternalApi',
+  'beginChatRequest', 'cancelChatRequest', 'testExternalApi', 'showChatTargetMenu',
   'readAccountProfile', 'writeAccountProfile',
   'setDarkBars', 'setHandlesBack', 'setBackPreviewEnabled',
   'setPickerKind',
@@ -167,6 +180,10 @@ struct Index {
   /** 相册保存授权面板：非空表示正在等待用户点安全控件 */
   @State gallerySavePath: string = ''
   @State gallerySaveTitle: string = ''
+  /** v1.0.54 原生 Provider/Model 选择面板 */
+  @State targetMenuOpen: boolean = false
+  @State targetMenuRequestId: string = ''
+  @State targetMenuItems: ChatTargetMenuItem[] = []
   controller: webview.WebviewController = new webview.WebviewController()
   private bridge: DeepSeekBridge =
     new DeepSeekBridge(this.controller, getContext(this) as common.UIAbilityContext)
@@ -189,6 +206,14 @@ struct Index {
       })
     } catch (err) {
       console.warn(`attachGallerySaveUi failed: ${JSON.stringify(err)}`)
+    }
+    // 模型选择器走原生 ArkUI 面板，避免 WebView 动态浮层的命中/事件问题。
+    try {
+      this.bridge.attachChatTargetMenuUi((payload: string): boolean => {
+        return this.openChatTargetMenu(payload)
+      })
+    } catch (err) {
+      console.warn(`attachChatTargetMenuUi failed: ${JSON.stringify(err)}`)
     }
     // v9：改用 resfile 方案（官方 electron.hap 验证可行）：dist 放
     // resources/resfile/web/，安装时解包为真实文件，运行时直接 file:// 加载，
@@ -233,6 +258,10 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.targetMenuOpen) {
+      this.closeChatTargetMenu()
+      return true
+    }
     // Web 层 android-back 协议：Web 通过 setHandlesBack 登记是否有可关闭的
     // 界面层（抽屉/对话框/面板）。有 → 派发 android-back 由 Web 关闭最上层；
     // 无 → 交给系统（退出应用）。侧滑手势与返回键同样走本回调。
@@ -426,6 +455,9 @@ struct Index {
       .height('100%')
       // 相册保存授权面板：系统只认可安全控件 SaveButton 的临时授权，
       // 因此用户点「保存到相册」时先浮出这一层，让用户亲手点一下安全控件。
+      if (this.targetMenuOpen) {
+        this.chatTargetMenuPanel()
+      }
       if (this.gallerySavePath !== '') {
         this.gallerySavePanel()
       }
@@ -433,6 +465,131 @@ struct Index {
     .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.start_window_background'))
+  }
+
+  /** 解析 Web 传来的目标列表并打开原生选择面板。 */
+  private openChatTargetMenu(payload: string): boolean {
+    try {
+      const parsed = JSON.parse(payload) as ChatTargetMenuPayload
+      if (!Array.isArray(parsed.items) || parsed.items.length === 0) {
+        return false
+      }
+      this.targetMenuRequestId = typeof parsed.requestId === 'string' ? parsed.requestId : ''
+      this.targetMenuItems = parsed.items
+      this.targetMenuOpen = true
+      return true
+    } catch (err) {
+      console.error(`openChatTargetMenu failed: ${JSON.stringify(err)}`)
+      return false
+    }
+  }
+
+  private closeChatTargetMenu(): void {
+    this.targetMenuOpen = false
+    this.targetMenuRequestId = ''
+    this.targetMenuItems = []
+  }
+
+  private chooseChatTarget(item: ChatTargetMenuItem): void {
+    const requestId = this.targetMenuRequestId
+    this.closeChatTargetMenu()
+    try {
+      this.bridge.notifyChatTargetSelected(JSON.stringify({
+        requestId,
+        providerId: item.providerId,
+        modelId: item.modelId
+      }))
+    } catch (err) {
+      console.error(`notifyChatTargetSelected failed: ${JSON.stringify(err)}`)
+    }
+  }
+
+  /**
+   * 原生模型选择面板：按 Provider/Model 完整显示，支持任意数量。
+   * 不使用 ActionMenu（最多 6 个按钮），也不把选择列表塞回 WebView。
+   */
+  @Builder
+  chatTargetMenuPanel() {
+    Column() {
+      Blank()
+        .width('100%')
+        .layoutWeight(1)
+        .onClick(() => this.closeChatTargetMenu())
+      Column() {
+        Row() {
+          Text('选择模型 / Select model')
+            .fontSize(17)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.panel_text_primary'))
+            .layoutWeight(1)
+          Button('取消 / Cancel')
+            .type(ButtonType.Normal)
+            .backgroundColor(Color.Transparent)
+            .fontColor($r('app.color.panel_text_secondary'))
+            .fontSize(13)
+            .height(32)
+            .onClick(() => this.closeChatTargetMenu())
+        }
+        .width('100%')
+        .margin({ bottom: 10 })
+
+        List({ space: 4 }) {
+          ForEach(this.targetMenuItems, (item: ChatTargetMenuItem) => {
+            ListItem() {
+              Button() {
+                Row() {
+                  Column() {
+                    Text(item.providerName)
+                      .fontSize(12)
+                      .fontColor($r('app.color.panel_text_secondary'))
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    Text(item.modelName)
+                      .fontSize(16)
+                      .fontWeight(item.selected ? FontWeight.Medium : FontWeight.Normal)
+                      .fontColor($r('app.color.panel_text_primary'))
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .margin({ top: 2 })
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+                  if (item.selected) {
+                    Text('✓')
+                      .fontSize(18)
+                      .fontColor($r('app.color.panel_text_primary'))
+                      .margin({ left: 12 })
+                  }
+                }
+                .width('100%')
+                .padding({ left: 14, right: 14 })
+              }
+              .type(ButtonType.Normal)
+              .width('100%')
+              .height(60)
+              .backgroundColor(
+                item.selected ? $r('app.color.panel_item_selected') : Color.Transparent
+              )
+              .borderRadius(12)
+              .onClick(() => this.chooseChatTarget(item))
+            }
+          }, (item: ChatTargetMenuItem) => `${item.providerId}:${item.modelId}`)
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .scrollBar(BarState.Auto)
+      }
+      .width('92%')
+      .height('62%')
+      .constraintSize({ maxWidth: 520 })
+      .padding({ top: 16, left: 10, right: 10, bottom: 8 })
+      .borderRadius({ topLeft: 20, topRight: 20 })
+      .backgroundColor($r('app.color.panel_background'))
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.End)
+    .backgroundColor($r('app.color.panel_mask'))
   }
 
   /**

@@ -97,10 +97,18 @@ export type AssistantMessage = MessageBranch & {
   id: string
   role: 'assistant'
   createdAt: number
-  /** 本条回答实际使用的聊天后端；旧消息没有该字段时按 DeepSeek 处理。 */
-  providerId?: 'deepseek' | 'external'
+  /** 本条回答实际使用的服务商 ID；旧消息没有该字段时按 DeepSeek 处理。 */
+  providerId?: string
+  /** 服务商类型；新增外部 Provider 后不能再用 `external` 这个字符串判断。 */
+  providerKind?: 'deepseek' | 'external'
+  /** 发送时的服务商显示名快照，避免之后改名污染历史。 */
+  providerName?: string
+  /** 稳定的模型目录 ID；旧消息可能没有。 */
+  modelId?: string
   /** 未记录模型时为 null，续写使用当前默认模型。 */
   model: ChatModel | null
+  /** 发送时的模型显示名快照。 */
+  modelName?: string
   /** 请求时是否开启深度思考 */
   thinking?: boolean
   /** 请求时是否开启联网搜索；外部接口下表示由 App 调用 DeepSeek Search API。 */
@@ -151,10 +159,10 @@ export type Session = {
   rootMessageId?: string | null
   contextCheckpoints?: ContextCheckpoint[]
   /**
-   * 本会话使用的接口与模型。两者都缺省时跟随全局默认。
+   * 本会话使用的服务商与模型稳定 ID。两者都缺省时按 DeepSeek 处理。
    * 只存 id，不存完整配置：改了 Provider 的名称或 Key 不影响已有会话。
    */
-  providerId?: 'deepseek' | 'external'
+  providerId?: string
   modelId?: string
 }
 

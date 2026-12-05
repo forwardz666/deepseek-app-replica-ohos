@@ -1,9 +1,14 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import {
-  DEEPSEEK_CHAT_CONFIG,
+  availableChatTargets,
+  DEEPSEEK_DEFAULT_TARGET,
   DEFAULT_CHAT_MODEL,
-  isExternalApiReady,
+  isDeepSeekProvider,
+  resolveChatTarget,
+  resolveMessageTarget,
+  type ChatTarget,
+  type ResolvedChatTarget,
 } from '../api/chatConfig.js'
 import { ApiError, streamChatMessage } from '../api/client.js'
 import { buildWebSearchPrompt, searchDeepSeek } from '../api/webSearch.js'
@@ -25,10 +30,11 @@ import {
 } from '../attachments.js'
 import { MANY_IMAGES_COUNT, MANY_IMAGES_MAX_EDGE, MAX_IMAGE_EDGE } from '../imageUpload.js'
 import {
-  setActiveChatBackend,
+  resolveCurrentNewChatTarget,
+  setDraftTarget,
+  setLastUsedTarget,
   setPinnedSessions,
   useSettings,
-  type ChatBackend,
 } from '../settings.js'
 import { recordChatUsage } from '../usageLedger.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
@@ -321,19 +327,23 @@ export const bindChatPersistence = () => {
 }
 
 /**
- * 按指定后端创建回复。DeepSeek 可使用搜索工具；外部接口只映射通用的 thinking，
- * 搜索固定关闭。会话记录 providerId，后续请求不会因为全局默认变化而串后端。
+ * 按指定 Provider + Model 创建回复。会话和消息记录稳定身份，
+ * 同时保存服务商/模型显示名称，之后改名或删除配置也不会污染历史。
  */
-const createReply = (providerId: ChatBackend): AssistantMessage => {
-  const { thinking, search, chatConfig, apiKey } = useSettings.getState()
-  const external = providerId === 'external'
+const createReply = (target: ResolvedChatTarget): AssistantMessage => {
+  const { thinking, search, apiKey } = useSettings.getState()
+  const external = target.providerKind === 'external'
   return {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    providerId,
-    model: external ? chatConfig.model : DEFAULT_CHAT_MODEL,
-    thinking: external && !chatConfig.supportsThinking ? false : thinking,
+    providerId: target.providerId,
+    providerKind: target.providerKind,
+    providerName: target.providerName,
+    modelId: target.modelId,
+    model: target.apiModelId,
+    modelName: target.modelName,
+    thinking: external && !target.capabilities.thinking ? false : thinking,
     // 外部接口没有内置搜索；只有存在 DeepSeek Key 时才由 App 使用 DS Search API。
     search: external ? Boolean(search && apiKey) : search,
     // DeepSeek 官方固定走 Messages 协议，新外部接口不提供续写语义。
@@ -343,12 +353,30 @@ const createReply = (providerId: ChatBackend): AssistantMessage => {
   }
 }
 
-/** 当前会话实际使用的聊天后端；老会话没有 providerId 时按 DeepSeek 处理。 */
-const backendForSession = (sessionId: string | null): ChatBackend => {
+const deepSeekFallbackTarget = (catalog = useSettings.getState().chatCatalog) =>
+  availableChatTargets(catalog)[0] ?? resolveChatTarget(catalog, DEEPSEEK_DEFAULT_TARGET)!
+
+/**
+ * 当前会话实际目标。外部模型被删除/禁用时按既定规则回落到 DeepSeek Flash；
+ * 新会话则按设置中的固定目标或最后使用目标解析。
+ */
+const targetForSession = (sessionId: string | null): ResolvedChatTarget => {
+  const settings = useSettings.getState()
   if (sessionId === null) {
-    return useSettings.getState().activeChatBackend
+    return resolveCurrentNewChatTarget()
   }
-  return getSession(sessionId)?.providerId === 'external' ? 'external' : 'deepseek'
+  const session = getSession(sessionId)
+  if (!session?.providerId) {
+    return deepSeekFallbackTarget(settings.chatCatalog)
+  }
+  return (
+    resolveMessageTarget(
+      settings.chatCatalog,
+      session.providerId,
+      session.modelId,
+      undefined
+    ) ?? deepSeekFallbackTarget(settings.chatCatalog)
+  )
 }
 
 /** 仍在生成中的回复（页面关闭或导出时未结束）按「已停止」处理 */
@@ -640,6 +668,7 @@ export const mergeHistory = async (
 
 export const newChat = () => {
   if (!get().importingHistory) {
+    setDraftTarget(null)
     set({ activeId: null })
     trimSessionCache()
   }
@@ -654,24 +683,36 @@ export const selectSession = (id: string) => {
   }
 }
 
+/** 供 UI 读取当前会话目标；老会话缺省 providerId 时保持 DeepSeek。 */
+export const targetForSessionId = (sessionId: string | null): ResolvedChatTarget =>
+  targetForSession(sessionId)
+
 /**
- * 切换会话的聊天后端。新对话没有 id 时只更新全局默认；已有会话同时写入会话 记录。
- * 老会话缺省 providerId 时仍按 DeepSeek 处理，不会因为全局默认改变而串到外部接口。
+ * 切换会话目标。新对话尚无 id 时写入 draftTarget；已有会话同时写入稳定身份。
+ * 目标必须完整可用（Provider endpoint/key/model 均已配置）。
  */
-export const setSessionChatBackend = (sessionId: string | null, backend: ChatBackend): boolean => {
-  const { chatConfig } = useSettings.getState()
-  if (backend === 'external' && !isExternalApiReady(chatConfig)) {
+export const setSessionChatTarget = (
+  sessionId: string | null,
+  target: ChatTarget
+): boolean => {
+  const resolved = resolveChatTarget(useSettings.getState().chatCatalog, target)
+  if (!resolved?.ready) {
     return false
   }
-  setActiveChatBackend(backend)
-  if (sessionId !== null && getSession(sessionId)) {
-    updateSession(sessionId, (session) => ({
-      ...session,
-      providerId: backend,
-      modelId: backend === 'external' ? chatConfig.model : DEFAULT_CHAT_MODEL,
-    }))
-    persist(sessionId)
+  setLastUsedTarget(resolved.target)
+  if (sessionId === null) {
+    setDraftTarget(resolved.target)
+    return true
   }
+  if (!getSession(sessionId)) {
+    return false
+  }
+  updateSession(sessionId, (session) => ({
+    ...session,
+    providerId: resolved.providerId,
+    modelId: resolved.modelId,
+  }))
+  persist(sessionId)
   return true
 }
 
@@ -728,6 +769,9 @@ const removeSessionData = async (id: string): Promise<boolean> => {
     unsavedSessions.delete(id)
     pendingFiles.delete(id)
     clearDraft(id)
+    if (get().activeId === id) {
+      setDraftTarget(null)
+    }
     set((state) => ({
       sessions: state.sessions.filter((session) => session.id !== id),
       sessionCache: Object.fromEntries(
@@ -768,8 +812,11 @@ export const sendMessage = (targetSessionId: string | null) => {
   if (get().importingHistory || !get().ready) {
     return false
   }
-  const isNewSession = targetSessionId === null
-  const customEndpoint = backendForSession(targetSessionId) === 'external'
+  const target = targetForSession(targetSessionId)
+  if (!target.ready) {
+    return false
+  }
+  const customEndpoint = target.providerKind === 'external'
   const prepared = prepareDraftMessage(
     getDraft(targetSessionId),
     useUploads.getState().tasks,
@@ -779,6 +826,9 @@ export const sendMessage = (targetSessionId: string | null) => {
     return false
   }
   const { text, files } = prepared
+  if (!target.capabilities.vision && files.some((file) => file.isImage)) {
+    return false
+  }
   const now = Date.now()
   let sessionId = targetSessionId
   if (
@@ -788,8 +838,6 @@ export const sendMessage = (targetSessionId: string | null) => {
     return false
   }
   if (sessionId === null) {
-    const settings = useSettings.getState()
-    const providerId = settings.activeChatBackend
     const session: Session = {
       id: createId(),
       title: '',
@@ -797,9 +845,8 @@ export const sendMessage = (targetSessionId: string | null) => {
       updatedAt: now,
       messages: [],
       rootMessageId: null,
-      providerId,
-      modelId:
-        providerId === 'external' ? settings.chatConfig.model : DEFAULT_CHAT_MODEL,
+      providerId: target.providerId,
+      modelId: target.modelId,
     }
     sessionId = session.id
     touchSession(session.id)
@@ -811,11 +858,6 @@ export const sendMessage = (targetSessionId: string | null) => {
   }
   const current = getSession(sessionId)
   if (!current) {
-    return false
-  }
-  const providerId =
-    current.providerId ?? (isNewSession ? useSettings.getState().activeChatBackend : 'deepseek')
-  if (providerId === 'external' && !isExternalApiReady(useSettings.getState().chatConfig)) {
     return false
   }
   const history = getVisibleMessages(current)
@@ -834,14 +876,11 @@ export const sendMessage = (targetSessionId: string | null) => {
     })),
     createdAt: now,
   }
-  const reply = createReply(providerId)
+  const reply = createReply(target)
   updateSession(sessionId, (session) => ({
     ...appendBranch(session, history.at(-1)?.id ?? null, [question, reply]),
-    providerId,
-    modelId:
-      providerId === 'external'
-        ? useSettings.getState().chatConfig.model
-        : DEFAULT_CHAT_MODEL,
+    providerId: target.providerId,
+    modelId: target.modelId,
     title:
       session.title ||
       (files.length === 0 && SIMPLE_ARITHMETIC.test(text) ? text.trim() : ''),
@@ -876,13 +915,15 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
     return
   }
   const history = path.slice(0, index - 1)
-  const providerId = session.providerId ?? 'deepseek'
-  if (providerId === 'external' && !isExternalApiReady(useSettings.getState().chatConfig)) {
+  const target = targetForSession(sessionId)
+  if (!target.ready) {
     return
   }
-  const reply = createReply(providerId)
+  const reply = createReply(target)
   updateSession(sessionId, (s) => ({
     ...appendBranch(s, question.id, [reply]),
+    providerId: target.providerId,
+    modelId: target.modelId,
     updatedAt: Date.now(),
   }))
   persist(sessionId)
@@ -912,13 +953,15 @@ export const editMessage = (sessionId: string, messageId: string, content: strin
     files: previous.files,
     createdAt: Date.now(),
   }
-  const providerId = session.providerId ?? 'deepseek'
-  if (providerId === 'external' && !isExternalApiReady(useSettings.getState().chatConfig)) {
+  const target = targetForSession(sessionId)
+  if (!target.ready) {
     return false
   }
-  const reply = createReply(providerId)
+  const reply = createReply(target)
   updateSession(sessionId, (s) => ({
     ...appendBranch(s, path[index - 1]?.id ?? null, [question, reply]),
+    providerId: target.providerId,
+    modelId: target.modelId,
     updatedAt: Date.now(),
   }))
   persist(sessionId)
@@ -943,7 +986,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
     return
   }
   const session = getSession(sessionId)
-  if (!session || getStreamController(sessionId) || session.providerId === 'external') {
+  if (!session || getStreamController(sessionId) || !isDeepSeekProvider(session.providerId)) {
     return
   }
   const path = getVisibleMessages(session)
@@ -991,7 +1034,8 @@ export const retryUpload = (sessionId: string, messageId: string) => {
   if (
     question?.role !== 'user' ||
     previous?.role !== 'assistant' ||
-    previous.error?.kind !== 'upload'
+    previous.error?.kind !== 'upload' ||
+    !targetForSession(sessionId).ready
   ) {
     return
   }
@@ -1424,10 +1468,18 @@ const waitForRetry = (attempt: number, signal: AbortSignal) =>
  * 服务端拒绝附件时尝试重新补传后重发。失效的 file_id 退避重试，图片按报错中指明的位置修复。
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
-  const { apiKey: storedKey, chatConfig } = useSettings.getState()
-  const backend = initial.providerId ?? getSession(sessionId)?.providerId ?? 'deepseek'
-  const custom = backend === 'external'
-  const apiConfig = custom ? chatConfig : DEEPSEEK_CHAT_CONFIG
+  const settings = useSettings.getState()
+  const storedKey = settings.apiKey
+  const session = getSession(sessionId)
+  const target =
+    resolveMessageTarget(
+      settings.chatCatalog,
+      initial.providerId ?? session?.providerId,
+      initial.modelId ?? session?.modelId,
+      initial.model
+    ) ?? deepSeekFallbackTarget(settings.chatCatalog)
+  const custom = target.providerKind === 'external'
+  const apiConfig = target.apiConfig
   const apiKey = custom ? apiConfig.apiKey : (storedKey ?? '')
   const controller = new AbortController()
   const stopped = new Promise<false>((resolve) => {
@@ -1437,15 +1489,28 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     titleRequests.add(controller)
   }
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
-  let reply = custom
+  let reply: AssistantMessage = custom
     ? {
         ...initial,
+        providerId: target.providerId,
+        providerKind: target.providerKind,
+        providerName: target.providerName,
+        modelId: target.modelId,
         model: apiConfig.model || DEFAULT_CHAT_MODEL,
-        thinking: apiConfig.supportsThinking ? initial.thinking : false,
+        modelName: target.modelName,
+        thinking: target.capabilities.thinking ? initial.thinking : false,
         search: initial.search ?? false,
         prefix: false,
       }
-    : initial
+    : {
+        ...initial,
+        providerId: target.providerId,
+        providerKind: target.providerKind,
+        providerName: target.providerName,
+        modelId: target.modelId,
+        model: apiConfig.model || DEFAULT_CHAT_MODEL,
+        modelName: target.modelName,
+      }
   let frame = 0
   const flush = () => {
     cancelAnimationFrame(frame)
@@ -1629,7 +1694,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               prepared.history,
               reducedInput?.question ?? prepared.question,
               (id) => loadOriginalFile(sessionId, id),
-              signal
+              signal,
+              target.capabilities.vision
             )
           : undefined
         if (reduceInput && !reducedInput) {

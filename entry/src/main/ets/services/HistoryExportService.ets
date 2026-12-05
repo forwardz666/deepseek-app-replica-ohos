@@ -4,13 +4,13 @@ import { fileIo as fs } from '@kit.CoreFileKit'
 import { BridgeHost } from './BridgeHost'
 
 /**
- * 历史对话导出：写入公共 Download/DeepSeek Replica/。
+ * 历史对话导出：写入公共 Download/DeepSeek Re/。
  *
  * 采用「打开文件 → 分块 base64 追加 → 关闭」的三段式协议，
  * Web 层负责串行推进并展示进度（android-export 事件）。
  */
 export class HistoryExportService {
-  private static readonly EXPORT_SUBDIR: string = 'DeepSeek Replica'
+  private static readonly EXPORT_SUBDIR: string = 'DeepSeek Re'
   private static readonly MAX_CHUNK: number = 65536
 
   private readonly host: BridgeHost

@@ -474,6 +474,11 @@ export const mergeSessions = (
             mergedById.set(evolvedLocal.id, {
               ...target,
               model: target.model ?? inChild.model,
+              providerId: target.providerId ?? inChild.providerId,
+              providerKind: target.providerKind ?? inChild.providerKind,
+              providerName: target.providerName ?? inChild.providerName,
+              modelId: target.modelId ?? inChild.modelId,
+              modelName: target.modelName ?? inChild.modelName,
               latestReminder: target.latestReminder ?? inChild.latestReminder,
               thinking: inChild.thinking,
               search: inChild.search,

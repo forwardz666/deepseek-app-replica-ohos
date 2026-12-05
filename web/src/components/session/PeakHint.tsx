@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { hasHolidayData, isPeakTime } from '../../services/pricing.js'
-import { useSettings } from '../../services/settings.js'
+import { isDeepSeekProvider } from '../../services/api/chatConfig.js'
 import styles from './PeakHint.module.css'
 
 /** 每分钟检查一次：跨入/跨出高峰时段时自动切换提示 */
@@ -14,10 +14,9 @@ const TICK = 60_000
  * 其余时段含周末与法定节假日全天空闲；空闲价是高峰价的一半。
  * 只在官方端点下显示——自定义网关的计费与官方峰谷无关，提示会误导。
  */
-export const PeakHint = ({ providerId }: { providerId?: 'deepseek' | 'external' } = {}) => {
+export const PeakHint = ({ providerId }: { providerId?: string } = {}) => {
   const t = useTranslate()
-  const activeBackend = useSettings((state) => state.activeChatBackend)
-  const customEndpoint = (providerId ?? activeBackend) === 'external'
+  const customEndpoint = !isDeepSeekProvider(providerId)
   const [peak, setPeak] = useState(() => isPeakTime(new Date()))
   const [stale, setStale] = useState(() => !hasHolidayData(new Date()))
 

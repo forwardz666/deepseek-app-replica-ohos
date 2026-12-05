@@ -246,13 +246,18 @@ a.row:active,
 }
 
 .fontPanel {
-  padding: 12px 24px 36px;
-  border-radius: 18px 18px 0 0;
-  background: var(--settings-card);
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--settings-line);
+}
 
-  .row {
-    padding-inline: 3px;
-  }
+.fontPreview {
+  margin: 2px 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--settings-bg);
+  color: var(--dsw-alias-label-secondary);
+  line-height: 1.5;
+  text-align: center;
 }
 
 .fontLabels {
@@ -550,4 +555,46 @@ a.row:active,
   from {
     transform: translateY(100%);
   }
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.rowText .rowLabel {
+  flex: none;
+}
+
+.rowDescription {
+  overflow: hidden;
+  color: var(--settings-muted);
+  font-size: 13px;
+  line-height: 19px;
+  text-overflow: ellipsis;
+}
+
+.row[data-description] {
+  min-height: 64px;
+  padding-block: 9px;
+}
+
+.selectionMark {
+  display: grid;
+  flex: 0 0 20px;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: transparent;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.selectionMark[data-checked=''] {
+  background: var(--dsw-alias-brand-primary);
+  color: #fff;
 }

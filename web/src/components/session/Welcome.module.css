@@ -40,6 +40,14 @@
   touch-action: none;
 }
 
+.greeting img {
+  filter: brightness(0);
+}
+
+:global(body.dark) .greeting img {
+  filter: brightness(0) invert(1);
+}
+
 [data-android] .greeting {
   flex-direction: column;
   gap: 13.8444px;

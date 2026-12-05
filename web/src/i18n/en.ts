@@ -294,6 +294,7 @@ export const en = {
   deactivatedThinkTooltip: 'Think before responding to solve reasoning problems',
   externalApiThinkingUnsupported: 'This external endpoint does not declare thinking support',
 
+  visionUnsupported: 'This model does not support image input; switch to a vision-capable model first',
   pdfValidating: 'Validating PDF…',
   pdfParsing: 'Parsing PDF…',
   pdfExtracting: 'Extracting PDF content…',
@@ -313,7 +314,7 @@ export const en = {
   thinkingSwitch: 'DeepThink',
   advancedConnectionChanged: 'The external endpoint connection is unavailable',
   advancedAttachmentUnsupported: 'Unable to send attachment: {name}',
-  externalApiSettings: 'External API',
+  externalApiSettings: 'API & models',
   deactivatedSearchTooltip: 'Search the web when necessary',
   search: 'Search',
   uploadFile: 'Upload files',
